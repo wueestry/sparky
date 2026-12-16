@@ -6,21 +6,16 @@ services:
     container_name: open-webui
     restart: unless-stopped
     networks:
-      - traefik
-    # Traefik docker-provider labels. Wire open-webui:8080 to
-    # https://open-webui.<any-spark-host>.<any-domain>.
-    labels:
-      - "traefik.enable=true"
-      - "traefik.docker.network=traefik"
-      - "traefik.http.routers.open-webui.rule=HostRegexp(`open-webui.{x:.+}`)"
-      - "traefik.http.routers.open-webui.entryPoints=websecure"
-      - "traefik.http.routers.open-webui.tls=true"
-      - "traefik.http.services.open-webui.loadbalancer.server.port=8080"
+      - sparky
+    # PARKED: Open WebUI is stopped for now and not in the top-level Makefile.
+    # With Traefik gone it has no ingress; to bring it back, publish a port that
+    # only Tailscale/NetBird can reach (e.g. "127.0.0.1:8080:8080" plus a
+    # `tailscale serve` entry).
     volumes:
       - open-webui:/app/backend/data
     environment:
       # Models come from the LiteLLM gateway (litellm/), over the shared
-      # `traefik` network. No Ollama.
+      # `sparky` network. No Ollama.
       #
       # NOTE: Open WebUI stores these as "persistent config" — they seed the
       # database on FIRST start, after which the Admin Panel → Settings →
@@ -56,11 +51,11 @@ services:
         max-file: "3"
 
 networks:
-  # Single network shared with traefik and every other stack — open-webui
+  # Single network shared with every other stack — open-webui
   # resolves `litellm` by name over it.
-  traefik:
+  sparky:
     external: true
-    name: traefik
+    name: sparky
 
 volumes:
   # External — host-side persistent state we don't want `docker compose down -v`
