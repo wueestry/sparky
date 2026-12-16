@@ -1,166 +1,36 @@
 # traefik
 
-HTTPS reverse proxy — front-facing entry point on this host. Publishes `:80` / `:443` and routes by Host header to whichever backend serves each subdomain.
+HTTPS for [NetBird](../netbird/) clients: Traefik v3 with a Let's Encrypt certificate and one route, `https://<LITELLM_HOST>` → `litellm:4000`. Tailscale clients don't pass through here; `tailscaled` has its own certificate.
 
-## How routing works
+Traefik proves control of the domain with a **DNS-01** challenge (a temporary TXT record created through Cloudflare's API), so Let's Encrypt never connects to this host. Routes are files (`dynamic/`), and there is no Docker socket mount.
 
-Each app's `docker-compose.yml` carries `traefik.*` labels (router `rule`, `entryPoints`, `tls`, `loadbalancer.server.port`). Traefik's **docker provider** discovers them via the docker socket and wires up routers + services automatically — no central config file to edit when you add a new app. Anything that can't be label-driven (Traefik's own dashboard) lives in `dynamic/services.yml` and the **file provider** picks it up.
+## Setup
 
-## Files
+1. **DNS:** in Cloudflare add an `A` record, `LITELLM_HOST` → this host's NetBird IP, **DNS only** (grey cloud). The address is visible publicly, but only NetBird peers can reach it.
+2. **Token:** create a Cloudflare API token with `Zone:DNS:Edit` and `Zone:Zone:Read`, limited to that zone.
+3. **Start**, while outbound internet is open:
 
-```
-traefik/
-├── docker-compose.yml         # traefik service, defines + owns the shared `traefik` network, mounts docker.sock:ro
-├── traefik.yml                # static config — docker + file providers, entrypoints, api, log
-├── dynamic/                   # file provider — hot-reloaded on edit
-│   ├── services.yml           # routes for things the docker provider can't reach (the dashboard)
-│   └── tls.yml                # references the wildcard cert from certs/
-├── wildcard.cnf               # OpenSSL config for `make wildcard-cert`
-├── Makefile                   # `make ca-cert` (one-time) + `make wildcard-cert` (renew)
-├── certs/                     # gitignored — traefik-root.{crt,key} + wildcard.{crt,key}
-├── .env.example               # committed; copy to .env and customize
-└── .env                       # not committed (gitignored)
-```
-
-## Configure
-
-```bash
-cp .env.example .env
-# Edit .env:
-#   TRAEFIK_TAG — Traefik image tag (default: `v2` floating; pin to e.g. v2.11.X for prod)
-```
-
-## TLS — internal CA + wildcard
-
-Traefik runs its own internal CA. Two steps the first time on a host:
-
-```bash
-make ca-cert         # one-time: mint certs/traefik-root.{crt,key} (10-year root)
-make wildcard-cert   # mint certs/wildcard.{crt,key} signed by the root (365-day leaf)
-```
-
-Re-run `make wildcard-cert` to renew the leaf (override the validity with `CERT_DAYS=30 make wildcard-cert`). `make ca-cert` is a no-op if the root already exists — delete `certs/traefik-root.*` only when you want to rotate, and remember that every previously-trusting client will need the new root installed.
-
-The leaf covers `<host>.local` and `*.<host>.local`, where `<host>` is the host's short hostname (`hostname -s`): the same name `mdns/` publishes aliases under, so the two always agree. Override with `make wildcard-cert CERT_HOST=other.local`; the command prints the names it signed. **If the hostname changes, re-run `make wildcard-cert`** (the root, and so every client's trust, is unaffected). The `spark-1822.local` URLs in these docs are what you get on a host named `spark-1822`.
-
-### Trust the root CA
-
-Every client (your laptop, phone, container that talks back to this host) needs `certs/traefik-root.crt` in its trust store. Otherwise browsers warn and curl wants `-k`. Per-OS install steps:
-
-| Platform | Command / steps |
-|---|---|
-| macOS (CLI) | `sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain traefik-root.crt` |
-| macOS (GUI) | Open `traefik-root.crt` → Keychain Access → System keychain → set the cert to "Always Trust". |
-| iOS | AirDrop or email `traefik-root.crt` → Install profile → Settings → General → About → Certificate Trust Settings → enable full trust. |
-| Linux (Debian/Ubuntu) | `sudo cp traefik-root.crt /usr/local/share/ca-certificates/traefik-root.crt && sudo update-ca-certificates` |
-| Linux (Fedora/RHEL/CentOS) | `sudo cp traefik-root.crt /etc/pki/ca-trust/source/anchors/ && sudo update-ca-trust` |
-| Linux (Arch) | `sudo trust anchor --store traefik-root.crt` |
-| Windows (PowerShell, admin) | `Import-Certificate -FilePath traefik-root.crt -CertStoreLocation Cert:\LocalMachine\Root` |
-| Windows (cmd, admin) | `certutil -addstore -f "ROOT" traefik-root.crt` |
-| Windows (GUI) | Double-click `traefik-root.crt` → Install Certificate → Local Machine → Trusted Root Certification Authorities. |
-| Firefox (any OS) | Firefox doesn't use the system store. Settings → Privacy & Security → Certificates → View Certificates → Authorities → Import. |
-| Node.js apps | Node bundles its own CA list and ignores the system store. Either export `NODE_EXTRA_CA_CERTS=$(pwd)/traefik-root.crt` before launching, or on Node ≥22 set `NODE_USE_SYSTEM_CA=1` (then the OS install above applies). |
-
-The root and the leaf are both gitignored (`*.crt` / `*.key`). They're host-specific.
-
-## Deploy
-
-Prereq: TLS material exists (`make ca-cert && make wildcard-cert`). Then bring Traefik up — that creates the shared `traefik` Docker network:
-
-```bash
-cd <repo>/traefik && docker compose up -d
-docker compose ps
-```
-
-## What gets routed
-
-All hosts use the wildcard cert:
-
-| Host | Upstream |
-|---|---|
-| `https://litellm.spark-1822.local` | `litellm:4000` |
-| `https://open-webui.spark-1822.local` | `open-webui:8080` |
-| `https://traefik.spark-1822.local` | Traefik's own dashboard + API |
-
-Plain HTTP requests on `:80` are 308-redirected to HTTPS.
-
-### Long-lived streaming responses
-
-Traefik's stock timeout defaults are tuned for ordinary request/response traffic, not LLM token streaming: `entryPoints.websecure.transport.respondingTimeouts.idleTimeout` defaults to 180s, and `serversTransport.forwardingTimeouts.idleConnTimeout` defaults to 90s. Either one can cut a response mid-stream if generation goes quiet between chunks for longer than that — the backend (an engine under `models/`, via `litellm`) is still working, but the client sees the connection die. Both are set to `0` (no timeout) in `traefik.yml`, globally, since every service behind this entrypoint is internal/trusted rather than public-facing. Don't "clean these back up" to defaults — they're the fix for a real, reproduced cutoff, not leftover config.
-
-## Add an app
-
-For a container on the `traefik` Docker network, just add labels to its `docker-compose.yml` and let the docker provider pick it up:
-
-```yaml
-services:
-  myapp:
-    # … usual config …
-    networks:
-      - traefik
-    labels:
-      - "traefik.enable=true"
-      - "traefik.docker.network=traefik"
-      - "traefik.http.routers.myapp.rule=HostRegexp(`myapp.{x:.+}`)"
-      - "traefik.http.routers.myapp.entryPoints=websecure"
-      - "traefik.http.routers.myapp.tls=true"
-      - "traefik.http.services.myapp.loadbalancer.server.port=8080"
-```
-
-Publish the mDNS alias on the host (see [`../mdns/`](../mdns/)):
-
-```bash
-cd <repo>/mdns && make add ALIAS=myapp
-```
-
-Bring the app up — Traefik picks up the labels live (docker provider has `watch: true`); no Traefik restart needed.
-
-For containers that **can't** be label-discovered (host-network mode, external services), drop a router + service into `dynamic/services.yml` instead. The file provider has `watch: true` too.
-
-## LetsEncrypt (publicly-trusted certs)
-
-The wildcard cert above is signed by Traefik's own internal CA — fine for LAN clients that trust `traefik-root.crt`, but every other browser will warn. If you ever expose this host on a **publicly-resolvable domain** (e.g. `spark.example.com`), LE can issue real, publicly-trusted certs.
-
-The scaffolding is already in place — three blocks to uncomment + edit, in order:
-
-1. **`traefik.yml`** — uncomment the `certificatesResolvers.letsencrypt.acme` block, set your email, and pick one challenge (`http-01` if port 80 is reachable from the public internet; `dns-01` if your DNS provider has an API token and you want wildcards).
-2. **`docker-compose.yml`** — uncomment the `- traefik-acme:/etc/traefik/acme` volume mount and the matching `traefik-acme:` named-volume block. (For `dns-01`, also add the provider's API token as an env var.)
-3. **Per-route opt-in** — on whichever service should use LE, add the label:
-   ```yaml
-   - "traefik.http.routers.<name>.tls.certresolver=letsencrypt"
+   ```bash
+   cp .env.example .env && chmod 600 .env   # LITELLM_HOST, LE_EMAIL, CF_DNS_API_TOKEN
+   make up
+   make cert       # issuer should be Let's Encrypt, usually within two minutes
+   make install    # the renewal timer
    ```
-   Services without that label keep using the internal wildcard. Both cert sources coexist.
 
-LE will not issue for `.local` names — that's why opt-in is per-route rather than the default.
+4. In NetBird, allow your clients to reach this peer on `tcp/443`.
 
-## Logs
+Use `ACME_CA_SERVER` (staging) when experimenting: Let's Encrypt rate-limits repeated requests. Delete the `traefik-acme` volume when switching between staging and production.
 
-```bash
-docker compose logs -f traefik
-```
+## Renewal
 
-Access logs are emitted as structured JSON via Traefik's `accessLog` directive in `traefik.yml`.
+The firewall blocks the internet, so Traefik cannot renew by itself. `sparky-cert-renew.timer` checks daily. Only when the certificate has fewer than 29 days left does it open an egress-only window (`sparky-firewall open`, 10 minutes at most), restart Traefik, wait for the new certificate and close the window. Inbound stays filtered, but every container has internet access during the window. The restart interrupts requests in progress. If it fails, it tries again the next day.
 
-## Upgrade
+`make renew` runs the check now, `make logs` shows the results, `make test` tests the script.
 
-Bump `TRAEFIK_TAG` in `.env`, then:
+## Troubleshooting
 
-```bash
-docker compose pull
-docker compose up -d
-```
-
-## Uninstall
-
-```bash
-docker compose down
-docker volume rm traefik-certs 2>/dev/null || true
-```
-
-`certs/wildcard.{crt,key}` on disk persist until you `rm` them manually.
-
-## See also
-
-- Top-level [README](../README.md)
-- [`mdns/`](../mdns/) — host-side mDNS aliases
-- Traefik docs: <https://doc.traefik.io/traefik/>
+| Symptom | Likely cause |
+|---|---|
+| Certificate is `TRAEFIK DEFAULT CERT` | Issuance hasn't finished or failed: `docker logs traefik`. Usually the token's permissions, or the firewall is closed. |
+| 404 | The request used the IP or another name; only `LITELLM_HOST` is routed. |
+| 502 | LiteLLM isn't up, or isn't on the `sparky` network. |

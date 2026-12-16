@@ -1,0 +1,9 @@
+[Unit]
+Description=Renew the Let's Encrypt certificate through a firewall egress window
+After=network-online.target sparky-firewall.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/sparky-cert-renew.env
+ExecStart=/usr/local/bin/sparky-cert-renew

@@ -1,0 +1,13 @@
+# The only route. LITELLM_HOST comes from the container's environment (.env).
+# Any other hostname gets a 404.
+http:
+  routers:
+    litellm:
+      rule: 'Host(`{{ env "LITELLM_HOST" }}`)'
+      entryPoints: [websecure]
+      service: litellm
+  services:
+    litellm:
+      loadBalancer:
+        servers:
+          - url: http://litellm:4000
