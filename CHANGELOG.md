@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ### Added
 
+- **`models/qwen4/`**: Qwen4-35B-A3B FP8 with the DFlash2 drafter on TensorFold, ported from the dgx-hub recipe's `start.sh` (same serve arguments and engine variables) into this repo's engine pattern: `traefik` network, no router, loopback port `8891`, GPU reservation, `restart: "no"`. Reuses the existing `tensorfold:source` image and Hugging Face cache; snapshot paths are resolved in the container. `make up engine=qwen4`; `litellm/config.yaml` gains `qwen4-35b-a3b`.
+- **`docs/migrate-from-dgx-hub.md`**: step-by-step move of the dgx-hub LiteLLM gateway and its Postgres volume (copied, not shared) into `litellm/`, with verification and rollback.
+- `litellm/config.yaml`: `turn_off_message_logging` and `disable_env_credential_login`, carried over from the dgx-hub gateway.
+
 - **`docs/architecture.md` and `docs/firewall.md`**: implementation docs for the whole system (request paths, networks, TLS, routing, state and secrets, deploy flow) and for the firewall (the ruleset rule by rule, rendering, the control script's states, boot, Tailscale interplay, tests, limits).
 - **`firewall/`: a default-deny host firewall (nftables).** In and out are allowed only to the LAN (`192.168.1.0/24`) and Tailscale; **everything else, container registries included (`docker.io`, `ghcr.io`, `nvcr.io`), is closed by default, with no hostname or registry allow-list.** Implementation: `docs/firewall.md`.
   - **`make disable` / `make enable`**: turn the whole firewall off to pull images, download models, `git pull` or update the OS, and back on afterwards. `disable` re-enables itself after `MINUTES` (default 30, max 240), always comes back on reboot, and shows as `DISABLED — re-enables in 12m` in `make status`. `make open` is a narrower egress-only window that keeps inbound filtering and closes by itself.
