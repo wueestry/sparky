@@ -40,10 +40,6 @@ Defaults chosen for a single GPU: `num_retries: 0` (retrying a failed long reque
 
 If a backend is down, LiteLLM returns an error for that model; it does not start it. Start the engine with `make up engine=<name>` from the repo root.
 
-## Migrating from dgx-hub
-
-To bring the keys, users and spend history of a standalone dgx-hub gateway over, see [`docs/migrate-from-dgx-hub.md`](../docs/migrate-from-dgx-hub.md).
-
 ## Upgrades
 
 `LITELLM_TAG=main-stable` floats; pin a release in your host `.env` for production. `POSTGRES_TAG` is pinned to a major version on purpose: a major upgrade needs a dump and restore. LiteLLM applies its own database migrations on start, so back up first (`docker exec litellm-db pg_dump -U litellm litellm > litellm.sql`).
