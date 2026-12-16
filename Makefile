@@ -20,7 +20,7 @@ ROOT ?= .
 # Services this Makefile knows about. qwen38 lives under models/ (one
 # subfolder per model); litellm is the gateway in front of them. open-webui is
 # parked (see open-webui/README.md) and deliberately not listed.
-ENGINES := qwen38 qwen4 litellm
+ENGINES := qwen38 qwen4 litellm traefik
 
 # The shared Docker network the stacks join (all declare it external).
 NETWORK := sparky
@@ -34,6 +34,7 @@ help:  ## Show this help.
 	@echo "  make up engine=qwen38               — Qwen3.8 Flash Next (models/qwen38; first: make prepare there)"
 	@echo "  make up engine=qwen4                — Qwen4-35B-A3B FP8 (models/qwen4; shares the GPU with qwen38)"
 	@echo "  make up engine=litellm              — the LiteLLM gateway"
+	@echo "  make up engine=traefik              — HTTPS for NetBird clients (Let's Encrypt)"
 	@echo "  make down engine=qwen38             — stop just that service (frees the GPU memory)"
 	@echo
 	@echo "What's running: docker ps -a   |   what's on the GPU: nvidia-smi"
@@ -47,6 +48,8 @@ up:  ## Start one service. Usage: make up engine=<name>
 	        $(MAKE) -C "$(ROOT)/models/qwen4" up ;; \
 	    litellm) \
 	        ( cd "$(ROOT)/litellm" && docker compose up -d ) ;; \
+	    traefik) \
+	        ( cd "$(ROOT)/traefik" && docker compose up -d ) ;; \
 	    "") \
 	        echo "usage: make up engine=<name>" >&2; \
 	        echo "engines: $(ENGINES)" >&2; exit 64 ;; \
@@ -57,7 +60,7 @@ up:  ## Start one service. Usage: make up engine=<name>
 
 down:  ## Stop one service (leaves the others running). Usage: make down engine=<name>
 	@case "$(engine)" in \
-	    qwen38|qwen4|litellm) \
+	    qwen38|qwen4|litellm|traefik) \
 	        if [[ "$$(docker inspect -f '{{.State.Running}}' "$(engine)" 2>/dev/null)" == "true" ]]; then \
 	            echo "→ stopping $(engine)"; docker stop "$(engine)" >/dev/null; \
 	        else \

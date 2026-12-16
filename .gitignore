@@ -23,13 +23,10 @@ firewall/build/
 # Local backups: *.bak from manual edits anywhere in the tree.
 *.bak
 
-# TLS material — host-specific keys/certs, never committed. `*.crt` /
-# `*.key` catch most of it; `traefik/certs/` blanket-ignores that whole
-# dir so auxiliary openssl artifacts (e.g. `traefik-root.srl` from
-# `-CAcreateserial`) don't sneak in either.
+# TLS material — host-specific keys/certs, never committed.
 *.crt
 *.key
-traefik/certs/
+*.srl
 
 # macOS
 .DS_Store
