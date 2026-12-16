@@ -3,7 +3,7 @@ name: litellm
 # LiteLLM proxy: one OpenAI-compatible endpoint in front of every model stack
 # under models/. Clients (Open WebUI, scripts, agents) talk to
 # https://litellm.<host> with a LiteLLM key; the backends stay unexposed.
-# Models are declared in config.yaml.
+# config.yaml is generated from the stacks under models/ (`make config`).
 services:
   litellm:
     image: ghcr.io/berriai/litellm:${LITELLM_TAG:?LITELLM_TAG must be set in .env}

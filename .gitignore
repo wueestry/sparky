@@ -51,3 +51,7 @@ MicronTechnology
 nvidia
 NVIDIA AI Workbench
 hf
+
+# LiteLLM price list (litellm/Makefile `make prices`).
+litellm/.cache/
+__pycache__/
