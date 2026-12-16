@@ -77,9 +77,8 @@ t "host -> internet:443 reachable" 0 conn 203.0.113.5 443
 # ---------------------------------------------------------------- the ruleset itself
 nft -f "$tmp/enforce.nft" || { echo "ENFORCE RULESET FAILED TO LOAD"; exit 1; }
 echo "--- enforce ruleset: inbound"
-for p in 80 22; do t "lan -> host:$p allowed" 0 fromlan $p; done
-t "lan -> host:9999 dropped"        1 fromlan 9999
-t "lan ping host allowed"           0 inlan ping -c1 -W2 192.168.1.10
+for p in 80 22 443 9999; do t "lan -> host:$p dropped (the LAN gets nothing in)" 1 fromlan $p; done
+t "lan ping host dropped"           1 inlan ping -c1 -W2 192.168.1.10
 echo "--- enforce ruleset: outbound"
 t "host -> lan peer:8080 allowed"   0 conn 192.168.1.50 8080
 t "host -> internet:443 rejected"   1 conn 203.0.113.5 443
@@ -90,6 +89,7 @@ t "IPv6 to the peer rejected"       1 ping -6 -c1 -W2 fd00::50
 t "::1 allowed"                     0 ping -6 -c1 -W2 ::1
 echo "--- identity"
 t "socket with tailscaled's bypass mark gets out"      0 marked 203.0.113.5 443 0x80000
+t "socket with netbird's control-plane mark gets out"  0 marked 203.0.113.5 443 0x1bd00
 t "another mark in the same byte does not"             1 marked 203.0.113.5 443 0x10000
 echo "--- egress window (raw set element)"
 nft add element inet sparky_fw maint_dst '{ 0.0.0.0/0 timeout 4s }'
@@ -97,7 +97,7 @@ t "egress open during the window"   0 conn 203.0.113.5 443
 sleep 5
 t "closes by itself when the timeout expires" 1 conn 203.0.113.5 443
 echo "--- reload is atomic"
-nft -f "$tmp/enforce.nft" && t "reload keeps LAN access working" 0 fromlan 80
+nft -f "$tmp/enforce.nft" && t "reload keeps the LAN closed" 1 fromlan 80
 nft delete table inet sparky_fw
 
 # ---------------------------------------------------------------- the control script
