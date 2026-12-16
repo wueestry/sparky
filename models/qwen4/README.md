@@ -2,11 +2,11 @@
 
 [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8) (FP8) with the [DFlash2](https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2) speculative drafter, served by [TensorFold](https://github.com/ashhart/TensorFold)'s engine on the DGX Spark's single GPU, using [MiaAI-Lab's recipe](https://github.com/MiaAI-Lab/Qwen4-35B-FP8-DGX-Spark). OpenAI-compatible API, 1M-token window, 16 concurrent streams, vision input. Upstream's README has the benchmarks and the engine details; this page covers how it is wired into this repo.
 
-It is reached through [`litellm/`](../../litellm/) as model `qwen4-35b-a3b`. The engine itself has **no Traefik router** (it has no auth). For debugging it listens on `127.0.0.1:8891` on the host.
+It is reached through [`litellm/`](../../litellm/) as model `qwen4-35b-a3b`. The engine itself has **no public route** (it has no auth). For debugging it listens on `127.0.0.1:8891` on the host.
 
 | | |
 |---|---|
-| Container | `qwen4` (on the `traefik` network, port 8891) |
+| Container | `qwen4` (on the `sparky` network, port 8891) |
 | Memory | Claims a large share of the GB10's unified memory (16 streams × 1M context, 16 GiB prompt cache). **Never run it beside `qwen38`**: `make up` refuses |
 | Disk | Checkpoint and drafter in the Hugging Face cache; the `tensorfold:source` image |
 | Restart policy | `no`: start it deliberately |
@@ -17,7 +17,7 @@ Same split as [`../qwen38`](../qwen38/): `upstream/` is a git submodule, pinned 
 
 | Decided by upstream (via the submodule) | Decided here (`docker-compose.yml`) |
 |---|---|
-| image (`tensorfold:source`) and its Dockerfile | network: `traefik`, no host networking, no host port beyond loopback |
+| image (`tensorfold:source`) and its Dockerfile | network: `sparky`, no host networking, no host port beyond loopback |
 | every `tensorfold-native serve` argument, checkpoint and drafter snapshot | GPU reservation, `ipc: host` |
 | all `TENSORFOLD_*` / `TF_FLASHNEXT_*` / `TF_QMMF_*` tuning | healthcheck, logging, restart policy, `no-new-privileges` |
 
@@ -43,7 +43,7 @@ make -C <repo>/firewall enable
 
 ## First-time setup
 
-Prerequisites: rootless Docker with the NVIDIA runtime, the `traefik/` stack up, and the checkpoint `Qwen/Qwen4-35B-A3B-FP8` plus the drafter `RadixArk/Qwen4-35B-A3B-Dflash2` in the Hugging Face cache (`hf download <repo>`; the cache defaults to `~/.cache/huggingface`, override with `HF_CACHE` in `.env`).
+Prerequisites: rootless Docker with the NVIDIA runtime, the `sparky` Docker network (`docker network create sparky`), and the checkpoint `Qwen/Qwen4-35B-A3B-FP8` plus the drafter `RadixArk/Qwen4-35B-A3B-Dflash2` in the Hugging Face cache (`hf download <repo>`; the cache defaults to `~/.cache/huggingface`, override with `HF_CACHE` in `.env`).
 
 ```bash
 git submodule update --init models/qwen4/upstream   # once, after cloning

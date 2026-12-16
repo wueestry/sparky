@@ -15,22 +15,14 @@ services:
     # unified memory, so it must never start by itself beside another engine.
     restart: "no"
     networks:
-      - traefik
+      - sparky
     # Loopback-only, for curl / benchmarks (tools/bench.py). LiteLLM reaches
-    # the engine as http://qwen38:8888 over the traefik network.
+    # the engine as http://qwen38:8888 over the sparky network.
     #
-    # There is deliberately NO Traefik router here: the engine has no auth by
-    # default, and litellm/ is the one place that holds API keys. To expose it
-    # directly anyway, add (the usual pattern in this repo):
-    #   labels:
-    #     - "traefik.enable=true"
-    #     - "traefik.docker.network=traefik"
-    #     - "traefik.http.routers.qwen38.rule=HostRegexp(`qwen38.{x:.+}`)"
-    #     - "traefik.http.routers.qwen38.entryPoints=websecure"
-    #     - "traefik.http.routers.qwen38.tls=true"
-    #     - "traefik.http.services.qwen38.loadbalancer.server.port=8888"
+    # The engine is deliberately not published beyond loopback: it has no auth
+    # by default, and litellm/ is the one place that holds API keys.
     ports:
-      - "127.0.0.1:${TF_HOST_PORT:-8888}:${TF_PORT:-8888}"
+      - "127.0.0.1:${TF_HOST_PORT:-8889}:${TF_PORT:-8888}"
     ipc: host
     ulimits:
       memlock: { soft: -1, hard: -1 }
@@ -65,6 +57,6 @@ services:
         max-file: "3"
 
 networks:
-  traefik:
+  sparky:
     external: true
-    name: traefik
+    name: sparky

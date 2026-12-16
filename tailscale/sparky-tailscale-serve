@@ -6,11 +6,9 @@
 #   sparky-tailscale-serve apply [services.json]   # default: /etc/sparky-tailscale/services.json
 #   sparky-tailscale-serve status
 #
-# What it sets, all of it pointing at Traefik's published ports on this host
-# (Traefik does the Host-header routing, as before):
-#   - the node itself:  :80  → http://127.0.0.1:80
-#                       :443 → https+insecure://127.0.0.1:443   (Traefik's own cert is not
-#                              publicly trusted: tailscaled terminates TLS with the real one)
+# What it sets, all of it pointing at LiteLLM's loopback port on this host:
+#   - the node itself:  :443 → http://127.0.0.1:4000   (tailscaled terminates TLS with the
+#                              MagicDNS certificate; the hop to LiteLLM never leaves the machine)
 #   - every VIP service in services.json (tailscale serve set-config --all),
 #     which also advertises them. Each must already exist in the admin console.
 # Idempotent: safe to run on every boot.
@@ -43,10 +41,9 @@ case "${1:-}" in
     "$TS" serve set-config --help >/dev/null 2>&1 ||
       die "this tailscale has no 'serve set-config': upgrade it (the declarative services format needs a recent client)"
     wait_running
-    "$TS" serve --bg --yes --http=80   http://127.0.0.1:80
-    "$TS" serve --bg --yes --https=443 https+insecure://127.0.0.1:443
+    "$TS" serve --bg --yes --https=443 http://127.0.0.1:4000
     "$TS" serve set-config --all "$file"
-    echo "sparky-tailscale-serve: applied node :80/:443 and $(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["services"]))' "$file") services from $file"
+    echo "sparky-tailscale-serve: applied node :443 and $(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["services"]))' "$file") services from $file"
     ;;
   status)
     "$TS" serve status

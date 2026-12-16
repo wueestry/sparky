@@ -1,8 +1,9 @@
 name: litellm
 
 # LiteLLM proxy: one OpenAI-compatible endpoint in front of every model stack
-# under models/. Clients (Open WebUI, scripts, agents) talk to
-# https://litellm.<host> with a LiteLLM key; the backends stay unexposed.
+# under models/. Clients reach it with a LiteLLM key over Tailscale (`tailscale serve`
+# forwards to the loopback port) or NetBird (traefik/ terminates TLS and forwards over
+# the sparky network). The backends stay unexposed.
 # config.yaml is generated from the stacks under models/ (`make config`).
 services:
   litellm:
@@ -14,18 +15,11 @@ services:
       litellm-db:
         condition: service_healthy
     networks:
-      - traefik     # Traefik in front, and reach to model backends (qwen38:8888)
+      - sparky      # reach to the model backends (qwen38:8888)
       - internal    # Postgres
-    # Loopback-only, for direct curl on the host.
+    # Plain HTTP, so loopback only: Tailscale Serve and curl on the host use it.
     ports:
       - "127.0.0.1:${HOST_PORT:-4000}:4000"
-    labels:
-      - "traefik.enable=true"
-      - "traefik.docker.network=traefik"
-      - "traefik.http.routers.litellm.rule=HostRegexp(`litellm.{x:.+}`)"
-      - "traefik.http.routers.litellm.entryPoints=websecure"
-      - "traefik.http.routers.litellm.tls=true"
-      - "traefik.http.services.litellm.loadbalancer.server.port=4000"
     volumes:
       - ./config.yaml:/app/config.yaml:ro
     environment:
@@ -62,7 +56,7 @@ services:
     container_name: litellm-db
     restart: unless-stopped
     networks:
-      - internal    # not on the traefik network: only LiteLLM can reach it
+      - internal    # not on the sparky network: only LiteLLM can reach it
     environment:
       POSTGRES_DB: litellm
       POSTGRES_USER: litellm
@@ -84,9 +78,11 @@ services:
         max-file: "3"
 
 networks:
-  traefik:
+  # Shared with the model stacks. Create once: docker network create sparky
+  # (the top-level `make up` does it for you).
+  sparky:
     external: true
-    name: traefik
+    name: sparky
   internal:
     name: litellm-internal
     internal: true

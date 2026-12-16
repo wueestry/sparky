@@ -10,7 +10,7 @@
 #   TF_FLASHNEXT_* engine variable, the two mounts (HF cache, kernel cache)
 #
 # Everything about HOW the container runs (network, GPU, ulimits, healthcheck,
-# Traefik labels) lives in docker-compose.yml and is ours. So an upstream
+# published ports) lives in docker-compose.yml and is ours. So an upstream
 # update that retunes the engine or adds a serve flag arrives by bumping the
 # submodule; nothing here needs porting.
 #

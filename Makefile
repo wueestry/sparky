@@ -8,19 +8,22 @@ SHELL := /usr/bin/env bash
 # gateway alone.
 #
 # Run from the directory that holds the stack subdirs: the repo root, or
-# <repo> on the host (where models/, litellm/, open-webui/, … are siblings; /opt on spark-1822).
+# <repo> on the host (where models/, litellm/, … are siblings; /opt on spark-1822).
 # Override ROOT if they live elsewhere.
 #
 # GPU note: qwen38 (~90 GiB: weights + KV pool + reserve) claims unified memory
 # eagerly, so it can't share the GB10 with another eager engine added under
-# models/. litellm and open-webui use no GPU. Managing that trade-off is left
+# models/. litellm uses no GPU. Managing that trade-off is left
 # to you — `make down engine=<other>` first when needed.
 ROOT ?= .
 
 # Services this Makefile knows about. qwen38 lives under models/ (one
-# subfolder per model); litellm is the gateway in front of them; open-webui is
-# the chat UI over litellm.
-ENGINES := qwen38 qwen4 litellm open-webui
+# subfolder per model); litellm is the gateway in front of them. open-webui is
+# parked (see open-webui/README.md) and deliberately not listed.
+ENGINES := qwen38 qwen4 litellm
+
+# The shared Docker network the stacks join (all declare it external).
+NETWORK := sparky
 
 .PHONY: help up down
 
@@ -31,12 +34,12 @@ help:  ## Show this help.
 	@echo "  make up engine=qwen38               — Qwen3.8 Flash Next (models/qwen38; first: make prepare there)"
 	@echo "  make up engine=qwen4                — Qwen4-35B-A3B FP8 (models/qwen4; shares the GPU with qwen38)"
 	@echo "  make up engine=litellm              — the LiteLLM gateway"
-	@echo "  make up engine=open-webui           — the chat UI"
 	@echo "  make down engine=qwen38             — stop just that service (frees the GPU memory)"
 	@echo
 	@echo "What's running: docker ps -a   |   what's on the GPU: nvidia-smi"
 
 up:  ## Start one service. Usage: make up engine=<name>
+	@docker network inspect $(NETWORK) >/dev/null 2>&1 || docker network create $(NETWORK) >/dev/null
 	@case "$(engine)" in \
 	    qwen38) \
 	        $(MAKE) -C "$(ROOT)/models/qwen38" up ;; \
@@ -44,8 +47,6 @@ up:  ## Start one service. Usage: make up engine=<name>
 	        $(MAKE) -C "$(ROOT)/models/qwen4" up ;; \
 	    litellm) \
 	        ( cd "$(ROOT)/litellm" && docker compose up -d ) ;; \
-	    open-webui) \
-	        ( cd "$(ROOT)/open-webui" && docker compose up -d ) ;; \
 	    "") \
 	        echo "usage: make up engine=<name>" >&2; \
 	        echo "engines: $(ENGINES)" >&2; exit 64 ;; \
@@ -56,7 +57,7 @@ up:  ## Start one service. Usage: make up engine=<name>
 
 down:  ## Stop one service (leaves the others running). Usage: make down engine=<name>
 	@case "$(engine)" in \
-	    qwen38|qwen4|litellm|open-webui) \
+	    qwen38|qwen4|litellm) \
 	        if [[ "$$(docker inspect -f '{{.State.Running}}' "$(engine)" 2>/dev/null)" == "true" ]]; then \
 	            echo "→ stopping $(engine)"; docker stop "$(engine)" >/dev/null; \
 	        else \

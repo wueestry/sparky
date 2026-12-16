@@ -13,7 +13,7 @@ command -v docker >/dev/null || die "docker is not installed"
 docker info >/dev/null 2>&1 || die "cannot talk to the docker daemon (is the rootless daemon running? systemctl --user status docker)"
 if docker info -f '{{.SecurityOptions}}' 2>/dev/null | grep -q rootless; then ok "rootless Docker"
 else echo "check: note: this Docker daemon is not rootless; the stack works there too"; fi
-docker network inspect traefik >/dev/null 2>&1 || die "network 'traefik' is missing: bring up traefik/ first"
+docker network inspect sparky >/dev/null 2>&1 || die "network 'sparky' is missing: docker network create sparky"
 
 docker image inspect "$TF_IMAGE" >/dev/null 2>&1 || die "image $TF_IMAGE is missing: make prepare"
 ok "image $TF_IMAGE"
