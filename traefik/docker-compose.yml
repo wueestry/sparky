@@ -1,33 +1,51 @@
 name: traefik
 
+# Traefik: HTTPS for NetBird clients, with a Let's Encrypt certificate (DNS-01 through
+# Cloudflare, so nothing has to be reachable from the internet). One route: LiteLLM,
+# in dynamic/litellm.yml. Tailscale clients do not pass through here.
+# No Docker socket: routes are files, so a compromised proxy cannot read the daemon.
 services:
   traefik:
     image: traefik:${TRAEFIK_TAG:?TRAEFIK_TAG must be set in .env}
     container_name: traefik
     restart: unless-stopped
     networks:
-      - traefik
+      - sparky
+    # On every interface so NetBird peers (wt0) can connect. The host firewall
+    # (firewall/) keeps the LAN out; with it off these ports are open to the LAN too.
     ports:
       - "0.0.0.0:80:80"
       - "0.0.0.0:443:443"
+    command:
+      - --global.checknewversion=false
+      - --global.sendanonymoususage=false
+      - --providers.file.directory=/etc/traefik/dynamic
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --entrypoints.websecure.address=:443
+      - --entrypoints.websecure.http.tls.certresolver=letsencrypt
+      # No limit on how long a request may take to arrive (large prompts, images).
+      - --entrypoints.websecure.transport.respondingtimeouts.readtimeout=0
+      - --certificatesresolvers.letsencrypt.acme.email=${LE_EMAIL:?LE_EMAIL must be set in .env}
+      - --certificatesresolvers.letsencrypt.acme.storage=/certs/acme.json
+      - --certificatesresolvers.letsencrypt.acme.caserver=${ACME_CA_SERVER:-https://acme-v02.api.letsencrypt.org/directory}
+      - --certificatesresolvers.letsencrypt.acme.dnschallenge.provider=cloudflare
+      - --certificatesresolvers.letsencrypt.acme.dnschallenge.resolvers=1.1.1.1:53,8.8.8.8:53
+      - --ping=true
+    environment:
+      LITELLM_HOST: ${LITELLM_HOST:?LITELLM_HOST must be set in .env}   # read by dynamic/litellm.yml
+      CF_DNS_API_TOKEN: ${CF_DNS_API_TOKEN:?CF_DNS_API_TOKEN must be set in .env}
+      LEGO_DISABLE_CNAME_SUPPORT: "true"
     volumes:
-      - ./traefik.yml:/etc/traefik/traefik.yml:ro
       - ./dynamic:/etc/traefik/dynamic:ro
-      - ./certs:/etc/traefik/certs:ro
-      # Read-only access to the docker socket so the docker provider can
-      # discover labelled services. Mount is :ro — Traefik only reads
-      # container metadata, never controls them.
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-      # LetsEncrypt state (acme.json: private keys + issued certs).
-      # Uncomment + uncomment the matching block in traefik.yml when
-      # this host gets a public DNS. Until then, the volume sits unused.
-      # - traefik-acme:/etc/traefik/acme
+      - traefik-acme:/certs
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8081/ping"]
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
       interval: 30s
       timeout: 5s
-      retries: 5
-      start_period: 15s
+      retries: 3
+      start_period: 10s
     security_opt:
       - no-new-privileges:true
     logging:
@@ -37,17 +55,11 @@ services:
         max-file: "3"
 
 networks:
-  # The shared front-end network. This stack OWNS the network — bringing
-  # traefik up creates it; other stacks (litellm, open-webui, models/*, ...)
-  # reference it as `external: true` and join so traefik can reach them
-  # by container name.
-  traefik:
-    name: traefik
-    attachable: true
+  sparky:
+    external: true
+    name: sparky
 
-# Volume for LetsEncrypt state (acme.json). Held in a docker volume so
-# the private keys never land on disk in the repo checkout. Unused until the
-# letsencrypt resolver in traefik.yml is uncommented.
-# volumes:
-#   traefik-acme:
-#     name: traefik-acme
+volumes:
+  # acme.json: the Let's Encrypt account, private key and certificate.
+  traefik-acme:
+    name: traefik-acme

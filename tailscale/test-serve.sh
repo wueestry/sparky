@@ -27,11 +27,11 @@ run() { : > "$tmp/log"; "$here/sparky-tailscale-serve" "$@" >"$tmp/out" 2>&1; }
 
 run apply "$here/services.json"; rc=$?
 check "apply succeeds when tailscale is running"        '(( rc == 0 ))'
-check "node :80 proxies to Traefik on loopback"          'grep -qx "serve --bg --yes --http=80 http://127.0.0.1:80" "$tmp/log"'
-check "node :443 proxies with https+insecure"            'grep -qx "serve --bg --yes --https=443 https+insecure://127.0.0.1:443" "$tmp/log"'
+check "node :443 proxies to LiteLLM on loopback"          'grep -qx "serve --bg --yes --https=443 http://127.0.0.1:4000" "$tmp/log"'
+check "node :80 is not served"                           '! grep -q -- "--http=80" "$tmp/log"'
 check "services applied with --all from the given file"  'grep -qx "serve set-config --all $here/services.json" "$tmp/log"'
 check "services come last (after the node-level serve)"  '[[ "$(grep -n "set-config --all" "$tmp/log" | cut -d: -f1)" -gt "$(grep -n -- "--https=443" "$tmp/log" | cut -d: -f1)" ]]'
-check "reports how many services were applied"           'grep -q "applied node :80/:443 and 3 services" "$tmp/out"'
+check "reports how many services were applied"           'grep -q "applied node :443 and 1 services" "$tmp/out"'
 
 STUB_STATE=NeedsLogin run apply "$here/services.json"; rc=$?
 check "refuses when not logged in, nothing is applied"   '(( rc != 0 )) && grep -q "not logged in" "$tmp/out" && ! grep -qE "^serve (--bg|set-config --all)" "$tmp/log"'
@@ -48,14 +48,14 @@ check "status lists advertised services"                 '(( rc == 0 )) && grep 
 run bogus; rc=$?
 check "unknown command exits 64 with usage"              '(( rc == 64 )) && grep -q usage "$tmp/out"'
 
-# services.json shape: every service has the two endpoints and loopback targets
-python3 - "$here/services.json" <<'PY' && ok "services.json: versioned, every service maps tcp:80 and tcp:443 to loopback" || bad "services.json shape"
+# services.json shape: every service maps tcp:443 to LiteLLM on loopback
+python3 - "$here/services.json" <<'PY' && ok "services.json: versioned, every service maps tcp:443 to LiteLLM on loopback" || bad "services.json shape"
 import json, re, sys
 d = json.load(open(sys.argv[1]))
 assert d["version"] == "0.0.1" and d["services"]
 for name, s in d["services"].items():
     assert re.fullmatch(r"svc:[a-z0-9-]+", name), name
-    assert s["endpoints"] == {"tcp:80": "http://127.0.0.1:80", "tcp:443": "https+insecure://127.0.0.1:443"}, name
+    assert s["endpoints"] == {"tcp:443": "http://127.0.0.1:4000"}, name
 PY
 
 echo; echo "$pass passed, $fail failed"

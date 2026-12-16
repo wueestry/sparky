@@ -2,73 +2,41 @@
 SHELL := /usr/bin/env bash
 .SHELLFLAGS := -e -o pipefail -c
 .SUFFIXES:
-.DELETE_ON_ERROR:
 
-CA_DAYS   ?= 3650        # 10 years for the root
-CERT_DAYS ?= 365         # 1 year for the leaf (the wildcard)
-# Name the wildcard covers (<host> and *.<host>). Follows the hostname, like
-# mdns/ (`<alias>.$(hostname -s).local`); override: make wildcard-cert CERT_HOST=other.local
-CERT_HOST ?= $(shell hostname -s).local
-export CERT_HOST
+HOST_NAME = $(shell sed -n 's/^LITELLM_HOST=//p' .env 2>/dev/null)
+UNITS := sparky-cert-renew.service sparky-cert-renew.timer
 
-.PHONY: help ca-cert wildcard-cert
+.PHONY: help up cert install uninstall renew logs test
 
 help:  ## Show this help.
-	@awk 'BEGIN{FS=":.*##"} /^[a-zA-Z_-]+:.*##/{printf "  \033[36m%-15s\033[0m %s\n",$$1,$$2}' $(MAKEFILE_LIST)
-	@echo
-	@echo "First-time setup on this host:"
-	@echo "  make ca-cert            # mint Traefik's own internal root CA (one-time)"
-	@echo "  make wildcard-cert      # mint the wildcard leaf signed by that root"
-	@echo "  docker compose up -d    # bring Traefik up"
-	@echo
-	@echo "After ca-cert, install certs/traefik-root.crt on each client (README has per-OS steps)."
+	@awk 'BEGIN{FS=":.*##"} /^[a-zA-Z_-]+:.*##/{printf "  \033[36m%-10s\033[0m %s\n",$$1,$$2}' $(MAKEFILE_LIST)
 
-ca-cert:  ## Mint Traefik's own internal root CA. Long-lived; install certs/traefik-root.crt on each client.
-	@mkdir -p certs
-	@if [[ -e certs/traefik-root.crt && -e certs/traefik-root.key ]]; then \
-	    echo "Traefik root CA already exists in certs/ — leaving alone."; \
-	    echo "  (delete certs/traefik-root.* and re-run to rotate;"; \
-	    echo "   every previously-trusting client will need the new root installed.)"; \
-	    echo; \
-	    openssl x509 -in certs/traefik-root.crt -noout -subject -issuer -dates | sed 's/^/  /'; \
-	    exit 0; \
-	fi
-	@echo "→ generating root private key (4096-bit RSA)"
-	@openssl genrsa -out certs/traefik-root.key 4096 2>/dev/null
-	@echo "→ self-signing root certificate (valid $(CA_DAYS) days)"
-	@openssl req -x509 -new -nodes -key certs/traefik-root.key -sha256 \
-	    -days $(CA_DAYS) -out certs/traefik-root.crt \
-	    -subj "/CN=sparky Traefik Local Root/O=sparky" \
-	    -addext "basicConstraints=critical, CA:TRUE" \
-	    -addext "keyUsage=critical, keyCertSign, cRLSign" 2>/dev/null
-	@chmod 600 certs/traefik-root.key
-	@echo
-	@echo "✓ wrote certs/traefik-root.crt + certs/traefik-root.key"
-	@openssl x509 -in certs/traefik-root.crt -noout -subject -issuer -dates | sed 's/^/  /'
-	@echo
-	@echo "  Install certs/traefik-root.crt on each client that needs to trust Traefik."
-	@echo "  Per-OS steps: see traefik/README.md."
+up:  ## Start Traefik (the first start requests the certificate: needs the internet).
+	docker compose up -d
 
-wildcard-cert:  ## Mint the wildcard leaf cert signed by Traefik's root. Re-run to renew.
-	@if [[ ! -e certs/traefik-root.crt || ! -e certs/traefik-root.key ]]; then \
-	    echo "Traefik root CA not found — run 'make ca-cert' first." >&2; \
-	    exit 1; \
-	fi
-	@mkdir -p certs
-	@echo "→ certificate names: $(CERT_HOST) and *.$(CERT_HOST)"
-	@tmp=$$(mktemp -d) && trap "rm -rf $$tmp" EXIT && { \
-	    echo "→ generating wildcard private key"; \
-	    openssl genrsa -out certs/wildcard.key 2048 2>/dev/null; \
-	    echo "→ generating CSR"; \
-	    openssl req -new -key certs/wildcard.key -out "$$tmp/wildcard.csr" \
-	        -config wildcard.cnf 2>/dev/null; \
-	    echo "→ signing with Traefik's root (valid $(CERT_DAYS) days)"; \
-	    openssl x509 -req -in "$$tmp/wildcard.csr" \
-	        -CA certs/traefik-root.crt -CAkey certs/traefik-root.key -CAcreateserial \
-	        -out certs/wildcard.crt -days $(CERT_DAYS) -sha256 \
-	        -extfile wildcard.cnf -extensions v3_req 2>/dev/null; \
-	    chmod 600 certs/wildcard.key; \
-	    echo; \
-	    echo "✓ wrote certs/wildcard.crt + certs/wildcard.key"; \
-	    openssl x509 -in certs/wildcard.crt -noout -subject -issuer -dates -ext subjectAltName | sed 's/^/  /'; \
-	}
+cert:  ## Show the certificate being served.
+	@openssl s_client -connect 127.0.0.1:443 -servername "$(HOST_NAME)" </dev/null 2>/dev/null | openssl x509 -noout -subject -issuer -enddate -ext subjectAltName
+
+install:  ## Install the daily renewal timer (run as the user that owns rootless Docker).
+	@[[ -n "$(HOST_NAME)" ]] || { echo "set LITELLM_HOST in .env first" >&2; exit 1; }
+	@[[ $$EUID -ne 0 ]] || { echo "run as the Docker user, not root" >&2; exit 1; }
+	printf 'LITELLM_HOST=%s\nDOCKER_USER=%s\n' "$(HOST_NAME)" "$$(id -un)" | sudo tee /etc/sparky-cert-renew.env >/dev/null
+	sudo install -m 755 sparky-cert-renew /usr/local/bin/sparky-cert-renew
+	sudo install -m 644 $(UNITS) /etc/systemd/system/
+	sudo systemctl daemon-reload
+	sudo systemctl enable --now sparky-cert-renew.timer
+
+uninstall:  ## Remove the renewal timer.
+	-sudo systemctl disable --now sparky-cert-renew.timer
+	sudo rm -f /usr/local/bin/sparky-cert-renew /etc/sparky-cert-renew.env $(addprefix /etc/systemd/system/,$(UNITS))
+	sudo systemctl daemon-reload
+
+renew:  ## Run the renewal check now.
+	sudo systemctl start sparky-cert-renew.service
+
+logs:  ## Traefik's log and the last renewal checks.
+	docker logs --tail 50 traefik
+	journalctl -u sparky-cert-renew.service --no-pager -n 20
+
+test:  ## Test the renewal script (stub firewall and docker, throwaway certificates).
+	./test-renew.sh

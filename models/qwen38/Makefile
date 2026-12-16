@@ -47,7 +47,7 @@ logs:  ## Follow the engine log.
 
 status:  ## Container state and /health.
 	@docker ps -a --filter name='^$(SERVICE)$$' --format '{{.Names}}  {{.Status}}'
-	@. .generated/compose.env 2>/dev/null; curl -fsS --max-time 5 "http://127.0.0.1:$${TF_HOST_PORT:-8888}/health" && echo || echo "not answering on the loopback port"
+	@. .generated/compose.env 2>/dev/null; curl -fsS --max-time 5 "http://127.0.0.1:$${TF_HOST_PORT:-8889}/health" && echo || echo "not answering on the loopback port"
 
 smoke:  ## One chat completion through the loopback port.
 	@. .generated/compose.env; \

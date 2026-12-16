@@ -1,9 +1,11 @@
 # firewall
 
-A default-deny host firewall (nftables) for `spark-1822`. Only two things are reachable, in either direction:
+A default-deny host firewall (nftables) for `spark-1822`. Only two things may reach the host, and nothing on the local network is one of them:
 
-- the **local network**, `192.168.1.0/24` (SSH, HTTPS to Traefik, mDNS, ping), and
-- **Tailscale** (the tailnet interface, plus `tailscaled`'s own connections to the control plane, relays and peers).
+- **Tailscale** (the tailnet interface, plus `tailscaled`'s own connections to the control plane, relays and peers), and
+- **NetBird** (`wt0`, plus the daemon's own connections, matched by its socket mark).
+
+The host may still talk *out* to the local network, `192.168.1.0/24`, for the gateway, DNS and NTP.
 
 **Everything else is closed by default, including every container registry (`docker.io`, `ghcr.io`, `nvcr.io`), Hugging Face, GitHub and the OS mirrors.** There is no hostname or registry allow-list. When you need the internet (pull images, download a model, `git pull`, update the OS) you turn the firewall off on purpose and back on afterwards:
 
@@ -25,7 +27,7 @@ firewall/
 ├── sparky-firewall.service    # loads the confirmed ruleset before the network comes up
 ├── Makefile                   # the commands below
 ├── .env.example               # LAN_CIDR, NTP_SERVERS, MODE, REVERT_SECONDS
-├── test-ruleset.sh            # 78 checks in a throwaway namespace (no root, no effect on the real network)
+├── test-ruleset.sh            # 80 checks in a throwaway namespace (no root, no effect on the real network)
 └── README.md
 ```
 
@@ -33,17 +35,17 @@ firewall/
 
 | Direction | Allowed | Everything else |
 |---|---|---|
-| **In** | from the LAN: tcp 22, 80, 443; mDNS; ping (rate-limited); IGMP. From `tailscale0`: all (tailnet ACLs decide). Loopback; replies to what the host started; DHCP replies | dropped silently, logged (rate-limited) |
-| **Out** | to the LAN: everything. To `tailscale0`: everything. `tailscaled`'s own sockets (they carry Tailscale's bypass mark, so control plane, relays and peers need no IP list). NTP only to the LAN or to the `NTP_SERVERS` you list. Loopback; mDNS; IGMP; DHCP | **rejected immediately** (a clean "connection refused", not a hang), logged |
+| **In** | from `tailscale0`: all (tailnet ACLs decide). From `wt0`: all (NetBird policies decide). **From the LAN: nothing, ssh included.** Loopback; replies to what the host started; DHCP replies | dropped silently, logged (rate-limited) |
+| **Out** | to the LAN: everything. To `tailscale0`: everything. To `wt0`: everything. `tailscaled`'s and `netbird`'s own sockets (they carry a bypass mark, so control plane, relays and peers need no IP list). NTP only to the LAN or to the `NTP_SERVERS` you list. Loopback; IGMP; DHCP | **rejected immediately** (a clean "connection refused", not a hang), logged |
 | **IPv6** | loopback and `tailscale0` only | rejected |
 
 Containers are covered without per-container rules: with rootless Docker their outbound connections are made by the Docker user's processes on the host, so they hit the same default-deny. A compromised container can talk to the LAN and nothing else.
 
 ## First time
 
-Prerequisites: Tailscale runs on the host ([`tailscale/`](../tailscale/)); `nft` is installed (`apt install nftables`); `ufw` is inactive.
+Prerequisites: Tailscale ([`tailscale/`](../tailscale/)) and NetBird ([`netbird/`](../netbird/)) run on the host and you can ssh in over both, because the LAN will no longer work; `nft` is installed (`apt install nftables`); `ufw` is inactive.
 
-Do this from a **LAN SSH session, with a second one open** (and the tailnet as another way in):
+Do this from an **SSH session over Tailscale or NetBird, with a second one open**:
 
 ```bash
 cd <repo>/firewall
@@ -87,7 +89,7 @@ make confirm                # …you confirm from a second session
 Deploying from your laptop:
 
 ```bash
-ssh spark-1822.local 'make -C <repo>/firewall disable MINUTES=10 \
+ssh spark-1822 'make -C <repo>/firewall disable MINUTES=10 \
   && sudo git -C <repo> pull --ff-only --recurse-submodules; make -C <repo>/firewall enable'
 ```
 

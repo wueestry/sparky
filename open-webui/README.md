@@ -1,10 +1,12 @@
 # open-webui
 
-Self-hosted [Open WebUI](https://github.com/open-webui/open-webui), a chat UI over the [LiteLLM](../litellm/) gateway. One container, on the shared `traefik` Docker network; it reaches the gateway as `http://litellm:4000/v1`. External access goes through [Traefik](../traefik/).
+Self-hosted [Open WebUI](https://github.com/open-webui/open-webui), a chat UI over the [LiteLLM](../litellm/) gateway. One container, on the shared `sparky` Docker network; it reaches the gateway as `http://litellm:4000/v1`.
+
+> **Parked.** Open WebUI is stopped for now (`docker stop open-webui`) and left out of the top-level `Makefile`. Traefik is gone, so nothing routes to it: bringing it back means publishing a port reachable only over Tailscale/NetBird. The notes below describe the old setup.
 
 Open WebUI does not talk to a model engine directly: every model it shows is one declared in [`litellm/config.yaml`](../litellm/config.yaml) (today `qwen3.8-flash-next`, served by [`models/qwen38/`](../models/qwen38/)). Ollama is no longer part of this stack.
 
-Adapted from NVIDIA's official playbook: <https://build.nvidia.com/spark/open-webui/instructions>. Diverges in three ways: the image is version-pinned via `.env`, secrets live in `.env`, and the UI is fronted by Traefik on HTTPS instead of being published directly on `:8080`.
+Adapted from NVIDIA's official playbook: <https://build.nvidia.com/spark/open-webui/instructions>. Diverges in three ways: the image is version-pinned via `.env`, secrets live in `.env`, and the UI was fronted by Traefik on HTTPS instead of being published directly on `:8080`.
 
 ## Files
 
@@ -32,7 +34,7 @@ cp .env.example .env
 Bring `litellm/` up first, then create a key for this UI instead of handing it the master key, so it can be rotated or revoked on its own:
 
 ```bash
-curl -s https://litellm.spark-1822.local/key/generate \
+curl -s https://spark-1822.<tailnet>.ts.net/key/generate \
   -H "Authorization: Bearer $LITELLM_MASTER_KEY" -H 'Content-Type: application/json' \
   -d '{"key_alias": "open-webui"}'
 # → copy the "key" value (sk-…) into LITELLM_API_KEY in open-webui/.env
@@ -46,7 +48,7 @@ curl -s https://litellm.spark-1822.local/key/generate \
 
 Prereqs:
 
-- [Traefik](../traefik/) must be running — it owns `:80`/`:443` and the shared `traefik` Docker network that this stack joins as external.
+- The shared `sparky` Docker network must exist (`docker network create sparky`).
 - [`litellm/`](../litellm/) must be running, and you need a key from it (above).
 - The persistent volume `open-webui` (users, chats, config) must exist. It's declared `external: true` so `docker compose down -v` never destroys it. First-time deploy:
 
@@ -61,7 +63,7 @@ docker compose up -d
 docker compose ps
 ```
 
-Open WebUI is then reachable at `https://open-webui.spark-1822.local` (LAN; also at `https://open-webui.<tailnet>.ts.net` if the `svc:open-webui` VIP service is set up — see [`tailscale/README.md`](../tailscale/README.md)). The first user to register becomes admin; after that, set `ENABLE_SIGNUP=false` in `.env` and re-run `docker compose up -d` to lock it down.
+(Parked: no ingress is configured.) The first user to register becomes admin; after that, set `ENABLE_SIGNUP=false` in `.env` and re-run `docker compose up -d` to lock it down.
 
 If the model list is empty, check that the gateway answers and the key is valid:
 
@@ -105,5 +107,4 @@ The previous version of this stack ran an `ollama` container beside Open WebUI. 
 
 - Top-level [README](../README.md)
 - [`litellm/`](../litellm/) — the gateway this UI talks to
-- [`traefik/`](../traefik/) — TLS-terminating reverse proxy in front of this UI
 - Open WebUI docs: <https://docs.openwebui.com/>

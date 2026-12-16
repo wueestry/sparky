@@ -3,13 +3,15 @@
 [LiteLLM](https://docs.litellm.ai/) proxy: the single OpenAI-compatible front door for every model under [`models/`](../models/). Clients authenticate to LiteLLM with a key, pick a model by name, and never see the engines behind it.
 
 ```
-client ──> traefik ──> litellm:4000 ──> qwen38:8888      (models/qwen38)
-                            │
-                            └─ litellm-db (Postgres: keys, spend)   [private network, not on `traefik`]
+tailnet client ──> tailscaled (TLS) ──> 127.0.0.1:4000 ─┐
+netbird client ──> wt0 ──> traefik (TLS) ───────────────┴─> litellm:4000 ──> qwen38:8888   (models/qwen38)
+                                                               │
+                                                               └─ litellm-db (Postgres: keys, spend)   [private network, not on `sparky`]
 ```
 
-- URL on the LAN: `https://litellm.spark-1822.local` (publish the alias: `cd <repo>/mdns && make add ALIAS=litellm`). The router matches any `litellm.<domain>`; for a tailnet name, add a `svc:litellm` VIP service as described in [`tailscale/README.md`](../tailscale/README.md).
-- Direct on the host: `http://127.0.0.1:4000`.
+- Over Tailscale: `https://spark-1822.<tailnet>.ts.net` (served by `tailscaled`; see [`tailscale/README.md`](../tailscale/README.md), which also covers the `svc:litellm` name).
+- Over NetBird: `https://<LITELLM_HOST>` with a Let's Encrypt certificate (see [`traefik/README.md`](../traefik/README.md)).
+- Direct on the host: `http://127.0.0.1:4000`. There is no LAN access: the host firewall accepts only Tailscale and NetBird.
 - Admin UI: `/ui`, log in with the master key.
 
 ## Setup
@@ -18,6 +20,7 @@ client ──> traefik ──> litellm:4000 ──> qwen38:8888      (models/qwe
 cd <repo>/litellm
 cp .env.example .env
 # fill LITELLM_MASTER_KEY (sk-…), LITELLM_SALT_KEY, POSTGRES_PASSWORD:  openssl rand -hex 24
+docker network create sparky         # once; shared with the model stacks
 docker volume create litellm-db      # once; external so `down -v` can never delete keys
 docker compose up -d
 ```
@@ -25,7 +28,7 @@ docker compose up -d
 The password is embedded in a URL, so keep it to hex or alphanumerics.
 
 ```bash
-curl -s https://litellm.spark-1822.local/v1/chat/completions \
+curl -s https://spark-1822.<tailnet>.ts.net/v1/chat/completions \
   -H "Authorization: Bearer $LITELLM_MASTER_KEY" -H 'Content-Type: application/json' \
   -d '{"model":"qwen3.8-flash-next","messages":[{"role":"user","content":"Say hi."}]}'
 ```
@@ -57,7 +60,7 @@ Where each part comes from:
 
 The client-facing name defaults to the served name, lowercased. Set `"name"` in `models.json` when clients already use another one (`qwen4` is exposed as `qwen4-35b-a3b`, which existing keys call). If no price matches, `make config` stops and tells you to add a mapping, e.g. `"qwen38": {"price_as": "qwen3.8-flash"}` for `qwen3.8-flash-next`; `"price_as": false` leaves a model deliberately unpriced. The prices are hypothetical hosted prices, only there so spend tracking shows plausible numbers for local models.
 
-Backends are reached by container name over the `traefik` network, which is why model stacks need no host ports or Traefik routers. `make test` runs the generator's tests.
+Backends are reached by container name over the `sparky` network, which is why model stacks need no host ports beyond loopback. `make test` runs the generator's tests.
 
 Defaults chosen for a single GPU: `num_retries: 0` (retrying a failed long request only queues more work), 30-minute timeouts (a 130k-token prefill alone takes about a minute), `drop_params: true` (parameters a backend doesn't know are dropped instead of failing the request).
 
@@ -69,4 +72,4 @@ If a backend is down, LiteLLM returns an error for that model; it does not start
 
 ## Open WebUI
 
-[`open-webui/`](../open-webui/) is the chat UI over this gateway (`OPENAI_API_BASE_URL=http://litellm:4000/v1` plus its own virtual key; see its README for creating the key). Bring this stack up first.
+[`open-webui/`](../open-webui/) (parked for now) is the chat UI over this gateway (`OPENAI_API_BASE_URL=http://litellm:4000/v1` plus its own virtual key; see its README for creating the key). Bring this stack up first.

@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Let Traefik renew its certificate from behind the host firewall. Runs as root, daily
+# (sparky-cert-renew.timer). Does nothing until the certificate is close to expiry; then
+# it opens an egress-only window, restarts Traefik (which checks for renewal on start)
+# and closes the window again. Settings: /etc/sparky-cert-renew.env, written by `make install`.
+#   LITELLM_HOST  name on the certificate        DOCKER_USER  owner of the rootless daemon
+set -euo pipefail
+: "${LITELLM_HOST:?}" "${DOCKER_USER:?}"
+ADDR=${ADDR:-127.0.0.1:443}
+# Traefik renews 30 days before expiry; ask a day later so that a restart always triggers it.
+RENEW_DAYS=${RENEW_DAYS:-29}
+WINDOW_MINUTES=10
+TRIES=${TRIES:-50}; SLEEP=${SLEEP:-10}
+FIREWALL=${FIREWALL:-/usr/local/bin/sparky-firewall}
+
+cert_ok() {   # valid for this name and for at least RENEW_DAYS more days
+  local pem
+  pem=$(timeout 10 openssl s_client -connect "$ADDR" -servername "$LITELLM_HOST" </dev/null 2>/dev/null | openssl x509 2>/dev/null) || return 1
+  openssl x509 -noout -checkhost "$LITELLM_HOST" <<<"$pem" | grep -q 'does match' &&
+    openssl x509 -noout -checkend $(( RENEW_DAYS * 86400 )) <<<"$pem" >/dev/null
+}
+
+if cert_ok; then echo "certificate for $LITELLM_HOST is good for more than $RENEW_DAYS days"; exit 0; fi
+
+opened=0
+if [[ -x $FIREWALL ]]; then
+  state=$("$FIREWALL" status 2>/dev/null || true)
+  # Only when the firewall is loaded, and never replacing a window someone else opened.
+  if grep -q '^egress window: closed' <<<"$state"; then "$FIREWALL" open "$WINDOW_MINUTES"; opened=1; fi
+fi
+trap '(( opened )) && "$FIREWALL" close || true' EXIT
+
+echo "renewing the certificate for $LITELLM_HOST"
+runuser -u "$DOCKER_USER" -- env DOCKER_HOST="unix:///run/user/$(id -u "$DOCKER_USER")/docker.sock" docker restart traefik >/dev/null
+for (( i = 0; i < TRIES; i++ )); do
+  sleep "$SLEEP"
+  if cert_ok; then echo "renewed"; exit 0; fi
+done
+echo "certificate for $LITELLM_HOST was NOT renewed; see: docker logs traefik" >&2
+exit 1

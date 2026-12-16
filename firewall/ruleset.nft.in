@@ -2,6 +2,7 @@
 # design and rationale: docs/firewall.md
 # sparky-fw mode: @MODE@
 
+# LAN: outbound only (gateway, DNS, NTP). Nothing from the LAN may open a connection to this host.
 define LAN = @LAN_CIDR@
 
 # One atomic transaction: (re)create and replace the table. This file never
@@ -24,11 +25,9 @@ table inet sparky_fw {
         ct state established,related accept
         iifname "lo" accept
         iifname "tailscale0" accept                               # tailnet ACLs are the access control
+        iifname "wt0" accept                                      # NetBird peers; NetBird's own ACL chains still apply
         ip saddr 100.64.0.0/10 counter drop                       # tailnet source on any other interface: spoofed
-        ip saddr $LAN tcp dport { 22, 80, 443 } accept            # ssh, Traefik
-        ip saddr $LAN udp dport 5353 accept                       # mDNS
-        ip saddr $LAN icmp type echo-request limit rate 10/second accept
-        ip saddr $LAN ip protocol igmp accept
+        # No LAN rule: the local network gets nothing in. Reach the host over Tailscale or NetBird.
         udp sport 67 udp dport 68 accept                          # DHCP replies
 @FINAL_IN@
     }
@@ -39,10 +38,11 @@ table inet sparky_fw {
         ct state established,related accept
         oifname "lo" accept
         oifname "tailscale0" accept
+        oifname "wt0" accept
         meta mark & 0xff0000 == 0x80000 accept                    # tailscaled's own sockets (its bypass mark)
+        meta mark == 0x1bd00 accept                               # netbird's own sockets (its control-plane mark)
 @NTP_RULE@        ip daddr @maint_dst accept
         ip daddr $LAN accept
-        ip daddr 224.0.0.251 udp dport 5353 accept                # mDNS
         ip protocol igmp accept
         ip daddr 255.255.255.255 udp sport 68 udp dport 67 accept # DHCP discover
 @FINAL_OUT@

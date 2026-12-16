@@ -2,7 +2,7 @@
 
 One subfolder per served model. Each is a self-contained Compose stack that:
 
-- joins the shared `traefik` Docker network and listens there **without** a Traefik router, so the only public door is [`litellm/`](../litellm/);
+- joins the shared `sparky` Docker network and listens there with no route out of the host, so the only public door is [`litellm/`](../litellm/);
 - is started and stopped on its own (`make up` / `make down` inside the folder, or `make up engine=<name>` from the repo root);
 - is picked up by [`litellm/`](../litellm/) from its own resolved config (`make config` there), which is how clients reach it.
 
@@ -14,7 +14,7 @@ One subfolder per served model. Each is a self-contained Compose stack that:
 ## Adding a model
 
 1. Create `models/<name>/`. If the model comes from an upstream recipe repo, add it as a submodule at `models/<name>/upstream` and keep it unpatched; put everything this host needs in files beside it (see `qwen38/` for the pattern: upstream decides *what* runs, the compose file decides *how* it runs on rootless Docker).
-2. Give the container a short, unique name (`container_name: <name>`), join the `traefik` network, bind any debug port to `127.0.0.1` only.
+2. Give the container a short, unique name (`container_name: <name>`), join the `sparky` network, bind any debug port to `127.0.0.1` only.
 3. Run `make env` in the new folder, add an entry to `litellm/models.json` only if it needs one (a client-facing `name`, a `price_as` mapping when its served name is not in LiteLLM's price list, extra parameters), then `make config` in `litellm/` and `docker compose restart litellm`. The generator needs `.generated/compose.env` with `TF_SERVED_NAME` and `TF_PORT` and a `container_name` in the compose file.
 4. Add the folder to the table above and to the top-level `Makefile`'s `ENGINES` list.
 

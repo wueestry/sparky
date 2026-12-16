@@ -23,7 +23,7 @@ SUDOENV := FORCE=$(FORCE) $(if $(REVERT_SECONDS),REVERT_SECONDS=$(REVERT_SECONDS
 help:  ## Show this help.
 	@awk 'BEGIN{FS=":.*##"} /^[a-zA-Z_-]+:.*##/{printf "  \033[36m%-13s\033[0m %s\n",$$1,$$2}' $(MAKEFILE_LIST)
 	@echo
-	@echo "First time (from a LAN ssh session, with a second one open):"
+	@echo "First time (from an ssh session over Tailscale or NetBird, with a second one open):"
 	@echo "  make install → make apply MODE=audit → … a few days … → make audit-report"
 	@echo "  → make apply (MODE=enforce is the default) → check access from another session → make confirm"
 	@echo
