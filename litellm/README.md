@@ -34,7 +34,30 @@ The master key is for admin use. Issue one virtual key per client (`/key/generat
 
 ## Models
 
-`config.yaml` is the source of truth (`STORE_MODEL_IN_DB=False`), so the model list is version-controlled. Add an entry per backend, then `docker compose restart litellm`. Backends are reached by container name over the `traefik` network, which is why model stacks need no host ports or Traefik routers.
+`config.yaml` is **generated** and committed (`STORE_MODEL_IN_DB=False`, so the model list is version-controlled and reviewable). Do not edit it; `make config` rebuilds it:
+
+```bash
+# once per stack, and after changing its .env or bumping its upstream/:
+make -C <repo>/models/qwen38 env
+make -C <repo>/models/qwen4 env
+cd <repo>/litellm
+make -C ../firewall disable MINUTES=10   # only if the price list must be (re)downloaded
+make config                              # REFRESH=1 re-downloads the prices
+git diff config.yaml && docker compose restart litellm
+```
+
+Where each part comes from:
+
+| In `config.yaml` | From |
+|---|---|
+| served name (`model: openai/<name>`), port, container (`api_base`) | the stack's own resolver output (`models/<stack>/.generated/compose.env`, i.e. upstream's recipe) and its `container_name` |
+| prices (`model_info`) | [LiteLLM's price list](https://raw.githubusercontent.com/BerriAI/litellm/refs/heads/main/model_prices_and_context_window.json), cached in `.cache/`: the **cheapest** entry from any provider whose model name equals the client-facing name (or `price_as`), case-insensitive; free (0) entries are skipped |
+| `router_settings`, `litellm_settings`, `general_settings` | `config.base.yaml` |
+| client-facing `name`, `price_as`, extra `litellm_params` (timeouts, `max_tokens`, `api_key`) | `models.json`, keyed by stack |
+
+The client-facing name defaults to the served name, lowercased. Set `"name"` in `models.json` when clients already use another one (`qwen4` is exposed as `qwen4-35b-a3b`, which existing keys call). If no price matches, `make config` stops and tells you to add a mapping, e.g. `"qwen38": {"price_as": "qwen3.8-flash"}` for `qwen3.8-flash-next`; `"price_as": false` leaves a model deliberately unpriced. The prices are hypothetical hosted prices, only there so spend tracking shows plausible numbers for local models.
+
+Backends are reached by container name over the `traefik` network, which is why model stacks need no host ports or Traefik routers. `make test` runs the generator's tests.
 
 Defaults chosen for a single GPU: `num_retries: 0` (retrying a failed long request only queues more work), 30-minute timeouts (a 130k-token prefill alone takes about a minute), `drop_params: true` (parameters a backend doesn't know are dropped instead of failing the request).
 
