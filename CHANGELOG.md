@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ### Changed
 
+- **`traefik/` rewritten for NetBird clients.** Traefik v3 with a Let's Encrypt certificate (DNS-01 through Cloudflare) and one file-based route to LiteLLM at `LITELLM_HOST`. The internal CA, wildcard certificate, dashboard, Docker provider and Docker socket mount are gone. `sparky-cert-renew.timer` renews through a short firewall egress window, only when due.
 - **`firewall/`: LAN in, mDNS and ping removed; `wt0` and NetBird's mark added.** Outbound to the LAN stays (gateway, DNS, NTP). `test-ruleset.sh` now checks that the LAN gets nothing in and that the NetBird mark gets out.
 - `qwen4`: the healthcheck asks `/health` with bash's `/dev/tcp`, since the image has no curl, wget or python.
 - **LiteLLM is loopback-only; the shared Docker network is `sparky`** (was `traefik`): create it once with `docker network create sparky` (the top-level `make up` does it) and recreate the running containers so they join it. LiteLLM publishes `127.0.0.1:4000` (`HOST_PORT`; `LITELLM_BIND` is gone: remove it from `.env`). `tailscale/` serves `:443` → `http://127.0.0.1:4000` only (no `:80`), and `services.json` holds just `svc:litellm` (`tcp:443`): delete `svc:traefik` and `svc:open-webui` in the Tailscale admin console and re-create `svc:litellm` with port `tcp/443` only. qwen38's loopback debug port moved to 8889.
