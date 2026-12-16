@@ -1,87 +1,38 @@
 name: qwen4
 
-# Qwen4-35B-A3B (FP8) on TensorFold, with the DFlash2 drafter. Ported from the
-# dgx-hub recipe's start.sh: same serve arguments and engine variables, but run
-# the way this repo runs engines: on the `traefik` network, no host
-# networking, no Traefik router (litellm/ is the only public door), loopback
-# debug port, GPU reservation, `restart: "no"`.
+# Qwen4-35B-A3B (FP8) + DFlash2 drafter on TensorFold, from MiaAI-Lab's recipe
+# (upstream/).
 #
-# The image is not built here. `tensorfold:source` comes from the dgx-hub
-# recipe's scripts/rebuild.sh and already exists on this host (see README).
-#
-# Defaults reproduce the dgx-hub container; every knob can be overridden in .env.
+# This file replaces upstream/start.sh's `docker run`. The image, the serve
+# arguments and the engine variables come from `make env`
+# (scripts/resolve.sh reads them from upstream's own dry-run), so this file
+# only decides how the container runs. It is written for rootless Docker:
+# no host networking, no published port beyond loopback, no restart.
 services:
   qwen4:
-    image: ${TF_IMAGE:-tensorfold:source}
+    image: ${TF_IMAGE:-tensorfold:unresolved}
     container_name: qwen4
     # `no`: the engine claims unified memory eagerly, so it must never start
     # by itself beside another engine.
     restart: "no"
     networks:
       - traefik
-    # Loopback-only, for curl. LiteLLM reaches the engine as http://qwen4:8891.
+    # Loopback-only, for curl. LiteLLM reaches the engine as http://qwen4:8891
+    # over the traefik network.
+    #
+    # There is deliberately NO Traefik router here: the engine has no auth, and
+    # litellm/ is the one place that holds API keys. To expose it directly
+    # anyway, add the usual labels (see models/qwen38/docker-compose.yml).
     ports:
-      - "127.0.0.1:${HOST_PORT:-8891}:8891"
+      - "127.0.0.1:${TF_HOST_PORT:-8891}:${TF_PORT:-8891}"
     ipc: host
-    entrypoint: ["/bin/sh", "-c"]
-    # Snapshot directories are resolved inside the container, so a re-download
-    # (new snapshot hash) needs no edit here. $$ is compose-escaped.
-    command:
-      - |
-        set -eu
-        model=$$(ls -d /huggingface/hub/models--$${MODEL_REPO}/snapshots/*/ | head -n 1)
-        drafter=$$(ls -d /huggingface/hub/models--$${DRAFTER_REPO}/snapshots/*/ | head -n 1)
-        [ -f "$${model}config.json" ] || { echo "checkpoint missing: $${MODEL_REPO}" >&2; exit 1; }
-        [ -f "$${drafter}config.json" ] || { echo "drafter missing: $${DRAFTER_REPO}" >&2; exit 1; }
-        exec tensorfold-native serve "$${model%/}" \
-          --name "$${SERVED_NAME}" --host 0.0.0.0 --port 8891 \
-          --context "$${CONTEXT}" --kv-cache fp8 --parallel "$${PARALLEL}" \
-          --max-tokens "$${MAX_TOKENS}" --temperature "$${TEMPERATURE}" \
-          --top-p "$${TOP_P}" --top-k "$${TOP_K}" --backend cuda \
-          --prompt-cache-gib "$${PROMPT_CACHE_GIB}" --thinking \
-          --vision --vision-max-images "$${VISION_MAX_IMAGES}" \
-          --drafter "$${drafter%/}"
-    environment:
-      MODEL_REPO: ${MODEL_REPO:-Qwen--Qwen4-35B-A3B-FP8}
-      DRAFTER_REPO: ${DRAFTER_REPO:-RadixArk--Qwen4-35B-A3B-Dflash2}
-      SERVED_NAME: ${SERVED_NAME:-Qwen4-35B-FP8}
-      CONTEXT: ${CONTEXT:-1048576}
-      PARALLEL: ${PARALLEL:-16}
-      MAX_TOKENS: ${MAX_TOKENS:-8192}
-      TEMPERATURE: ${TEMPERATURE:-0.6}
-      TOP_P: ${TOP_P:-0.95}
-      TOP_K: ${TOP_K:-20}
-      PROMPT_CACHE_GIB: ${PROMPT_CACHE_GIB:-16}
-      VISION_MAX_IMAGES: ${VISION_MAX_IMAGES:-50}
-      # Engine variables, as set by the dgx-hub recipe's start.sh (DFlash2 on,
-      # which is why the decode graph is off).
-      HF_HOME: /huggingface
-      TENSORFOLD_MEMORY_RESERVE_GIB: "2"
-      TENSORFOLD_PREFILL_SHARE: "0.68"
-      TF_FLASHNEXT_KV_PAGES: "256"
-      TF_FLASHNEXT_KV_PAGES_ALL: "0"
-      TF_FLASHNEXT_CONFIDENCE: "-0.35"
-      TF_FLASHNEXT_DRAFTS: "6"
-      TF_FLASHNEXT_DRAFTS_GREEDY: "8"
-      TF_FLASHNEXT_TAP: "6"
-      TF_FLASHNEXT_GRAPH_TAIL: "1"
-      TF_FLASHNEXT_DECODE_GRAPH: "0"
-      TF_FLASHNEXT_WINDOW_GRAPH_PARITY: "1"
-      TF_FLASHNEXT_GATHER_EARLY: "1"
-      TF_FLASHNEXT_PREFILL_MTP_LEAN: "1"
-      TF_FLASHNEXT_GDN_CHAIN_TPR: "0"
-      TF_FLASHNEXT_WARM_AHEAD: "1"
-      TF_FLASHNEXT_FUSED_SPLIT: "1"
-      TF_FLASHNEXT_ATTN_LANES: "1"
-      TF_FLASHNEXT_DENSE_FP8: "1"
-      TF_FLASHNEXT_HC_FP8: "1"
-      TF_FLASHNEXT_HEAD_FP8: "1"
-      TF_FLASHNEXT_POOLED_FP8: "1"
-      TF_FLASHNEXT_MOE_DECODE_FP8: "1"
-      TF_QMMF_HALF_BN: "1"
-      TF_FLASHNEXT_CHUNK: "4352"
+    entrypoint: ["tensorfold-native"]
+    env_file:
+      - path: .generated/engine.env
+        required: false
     volumes:
-      - ${HF_CACHE:-${HOME}/.cache/huggingface}:/huggingface:ro
+      - ${TF_HF_CACHE:-${HOME}/.cache/huggingface}:/huggingface:ro
+    command: ${TF_COMMAND:---version}
     stop_grace_period: 30s
     deploy:
       resources:
@@ -91,7 +42,7 @@ services:
               count: all
               capabilities: [gpu]
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8891/health || exit 1"]
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:${TF_PORT:-8891}/health || exit 1"]
       interval: 30s
       timeout: 5s
       retries: 5

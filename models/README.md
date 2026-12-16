@@ -9,7 +9,7 @@ One subfolder per served model. Each is a self-contained Compose stack that:
 | Folder | Model | Source |
 |---|---|---|
 | [`qwen38/`](qwen38/) | Qwen3.8 Flash Next (NVIDIA FP4 QAD) on TensorFold, one GPU | [MiaAI-Lab/Qwen3.8-Flash-Next-Single-DGX-Spark-TensorFold](https://github.com/MiaAI-Lab/Qwen3.8-Flash-Next-Single-DGX-Spark-TensorFold), vendored as a git submodule |
-| [`qwen4/`](qwen4/) | Qwen4-35B-A3B FP8 with the DFlash2 drafter on TensorFold, one GPU, 16 streams | MiaAI-Lab's dgx-hub recipe; image `tensorfold:source` built there, checkpoint from the Hugging Face cache |
+| [`qwen4/`](qwen4/) | Qwen4-35B-A3B FP8 with the DFlash2 drafter on TensorFold, one GPU, 16 streams | [MiaAI-Lab/Qwen4-35B-FP8-DGX-Spark](https://github.com/MiaAI-Lab/Qwen4-35B-FP8-DGX-Spark), vendored as a git submodule |
 
 ## Adding a model
 
