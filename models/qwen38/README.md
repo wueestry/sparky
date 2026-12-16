@@ -1,6 +1,6 @@
 # qwen38
 
-[Qwen3.8 Flash Next](https://huggingface.co/nvidia/Qwen3.8-Flash-Next-FP4-Local) (NVIDIA's QAD FP4 checkpoint) served by [TensorFold](https://github.com/ashhart/TensorFold)'s Zig engine on the DGX Spark's single GPU, using [MiaAI-Lab's recipe](https://github.com/MiaAI-Lab/Qwen3.8-Flash-Next-Single-DGX-Spark-TensorFold). OpenAI-compatible API, 262,144-token window, up to 5 concurrent requests, image and video input, MTP speculative drafts. Upstream's README has the benchmarks and the engine details; this page covers how it is wired into this repo.
+[Qwen3.8 Flash Next](https://huggingface.co/nvidia/Qwen3.8-Flash-Next-FP4-Local) (NVIDIA's QAD FP4 checkpoint) served by [TensorFold](https://github.com/ashhart/TensorFold)'s Zig engine on the DGX Spark's single GPU, using [MiaAI-Lab's recipe, as [a fork with the loop adapter](https://github.com/wueestry/qwen3.8-flash-next-single-dgx-spark-tensorfold-looped). OpenAI-compatible API, 262,144-token window, up to 5 concurrent requests, image and video input, MTP speculative drafts. Upstream's README has the benchmarks and the engine details; this page covers how it is wired into this repo.
 
 It is reached through [`litellm/`](../../litellm/) as model `qwen3.8-flash-next`. The engine itself has **no public route** (it has no auth by default). For debugging it listens on `127.0.0.1:8889` on the host.
 
