@@ -56,6 +56,7 @@ Each stack has its own `README.md` — start there for deploy / configure / upgr
 | [`tailscale/`](tailscale/) | Tailscale as a host service (`tailscaled`, kernel mode) — tailnet-only ingress over WireGuard; Serve config fronts `traefik`, applied by a small helper | `https://spark-1822.<tailnet>.ts.net` |
 | [`firewall/`](firewall/) | Default-deny nftables firewall: in and out only to the LAN and Tailscale, no registry/hostname allow-list. `make disable` / `make enable` to reach the internet on purpose; audit mode, confirm-or-revert applies | host-level |
 | [`models/qwen38/`](models/qwen38/) | Qwen3.8 Flash Next on TensorFold (MiaAI-Lab recipe as an unpatched submodule, rootless-compatible, ~5 concurrent streams, 262k context). Reached only through LiteLLM | `127.0.0.1:8888` on the host; no router of its own |
+| [`models/qwen4/`](models/qwen4/) | Qwen4-35B-A3B FP8 + DFlash2 drafter on TensorFold (MiaAI-Lab recipe as an unpatched submodule, 1M context, 16 streams). Shares the GPU with `qwen38`: run one at a time. Reached only through LiteLLM | `127.0.0.1:8891` on the host; no router of its own |
 | [`litellm/`](litellm/) | LiteLLM OpenAI-compatible gateway + Postgres: one endpoint and key set for every model under `models/` | `https://litellm.spark-1822.local` |
 | [`open-webui/`](open-webui/) | Open WebUI chat UI, talking to LiteLLM (no GPU) | `https://open-webui.spark-1822.local` |
 | [`mdns/`](mdns/) | Host systemd template publishing `<sub>.spark-1822.local` mDNS aliases | host-level |
@@ -168,12 +169,13 @@ The top-level [`Makefile`](Makefile) (run it from `<repo>`) is a thin wrapper ov
 
 ```bash
 make up engine=qwen38                # Qwen3.8 Flash Next (models/qwen38; `make prepare` there first)
+make up engine=qwen4                 # Qwen4-35B-A3B FP8 (models/qwen4; `make prepare` there first, stop qwen38 first)
 make up engine=litellm               # the gateway (no GPU)
 make up engine=open-webui            # the chat UI (no GPU)
 make down engine=qwen38              # stop just that one; the rest keep running
 ```
 
-Services are `qwen38`, `litellm`, `open-webui`. `up engine=qwen38` delegates to that stack's own `make up` (pre-flight checks, then waits for `/health`); the others run `docker compose up -d` in their directory. For what's running use `docker ps -a`; for what's actually on the GPU use `nvidia-smi`.
+Services are `qwen38`, `qwen4`, `litellm`, `open-webui`. `up engine=qwen38` delegates to that stack's own `make up` (pre-flight checks, then waits for `/health`); the others run `docker compose up -d` in their directory. For what's running use `docker ps -a`; for what's actually on the GPU use `nvidia-smi`.
 
 The Qwen engine claims ~90 GiB of the GB10's unified memory eagerly and can't co-reside with another eager engine. The Makefile deliberately **doesn't** enforce that trade-off — run `make down engine=<other>` first when you add a second engine under `models/` and need the whole GPU (a "running" container isn't necessarily on the GPU).
 

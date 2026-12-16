@@ -9,6 +9,7 @@ sparky is the configuration of one machine, `spark-1822` (an NVIDIA DGX Spark), 
 | `traefik/` | container, publishes host `:80` and `:443` | TLS termination and Host-header routing for everything |
 | `litellm/` (+ Postgres) | containers | One OpenAI-compatible endpoint, API keys and spend tracking, in front of every model |
 | `models/qwen38/` | container, GPU | The model engine (TensorFold, MiaAI-Lab's recipe, vendored as a submodule) |
+| `models/qwen4/` | container, GPU | Qwen4-35B-A3B FP8 with a DFlash2 drafter (TensorFold). Shares the GPU memory with `qwen38`: run one at a time |
 | `open-webui/` | container | Chat UI, a client of LiteLLM |
 | `tailscale/` | host systemd services | `tailscaled` in kernel mode plus a unit that applies the Serve config |
 | `mdns/` | host systemd template units | `<name>.spark-1822.local` aliases via Avahi |

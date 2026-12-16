@@ -13,6 +13,19 @@ model_list:
       timeout: 1800                            # a 130k-token prefill alone takes ~1 min
       stream_timeout: 1800
 
+  # models/qwen4 — Qwen4-35B-A3B FP8 (TensorFold + DFlash2 drafter, 16 streams)
+  - model_name: qwen4-35b-a3b
+    litellm_params:
+      model: qwen_ai_platform/qwen4-35b-a3b   # provider prefix is for pricing/param handling only
+      api_base: http://qwen4:8891/v1
+      api_key: not-needed-local-backend        # the engine has no auth; LiteLLM wants the field
+      max_tokens: 32768
+    model_info:
+      input_cost_per_token: 0.000000024
+      output_cost_per_token: 0.000000144
+      cache_read_input_token_cost: 0.0000000012
+      cache_creation_input_token_cost: 0.000000024
+
 router_settings:
   # One GPU, ~5 slots: retrying a failed long request only queues more work.
   num_retries: 0
@@ -21,7 +34,12 @@ litellm_settings:
   # Backends take parameters of their own; drop what an OpenAI-style client
   # sends that they don't know instead of failing the request.
   drop_params: true
+  # Don't store prompts and completions in the spend logs.
+  turn_off_message_logging: true
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
   database_url: os.environ/DATABASE_URL
+  # Refuse logins that present no credential at all: the backends have no
+  # authentication of their own.
+  disable_env_credential_login: true
