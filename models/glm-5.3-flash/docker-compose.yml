@@ -1,0 +1,58 @@
+name: glm-5-3-flash
+
+# GLM-5.3-Flash (EXL3 2.5bpw) + DFlash2 drafter on TensorFold, from MiaAI-Lab's
+# recipe (upstream/), single Spark.
+#
+# This file replaces upstream/start.sh's `docker run`. The image, the serve
+# arguments, the engine variables and the mounts (.generated/mounts.yml) come
+# from `make env`, so this file only decides how the container runs: no host
+# networking, no published port beyond loopback, no restart.
+services:
+  glm-5.3-flash:
+    image: ${TF_IMAGE:-tensorfold-glm53-spark:unresolved}
+    container_name: glm-5.3-flash
+    # `no`: the model takes ~100 GiB of unified memory, so it must never start
+    # by itself beside another engine.
+    restart: "no"
+    init: true
+    networks:
+      - sparky
+    # Loopback-only, for curl. LiteLLM reaches the engine as
+    # http://glm-5.3-flash:8892 over the sparky network. The engine has no auth.
+    ports:
+      - "127.0.0.1:${TF_HOST_PORT:-8892}:${TF_PORT:-8892}"
+    ipc: host
+    ulimits:
+      stack: 67108864
+    entrypoint: ["${TF_ENTRYPOINT:-/usr/local/bin/tensorfold-native}"]
+    env_file:
+      - path: .generated/engine.env
+        required: false
+    command: ${TF_COMMAND:---version}
+    stop_grace_period: 45s
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    healthcheck:
+      # The image has no curl: ask /health with bash's /dev/tcp.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/${TF_PORT:-8892} && printf 'GET /health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 200 '"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 2400s   # a first start hashes the checkpoint, then loads ~100 GiB
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  sparky:
+    external: true
+    name: sparky

@@ -12,5 +12,11 @@
     "litellm_params": {
       "max_tokens": 32768
     }
+  },
+  "glm-5.3-flash": {
+    "litellm_params": {
+      "timeout": 1800,
+      "stream_timeout": 1800
+    }
   }
 }
