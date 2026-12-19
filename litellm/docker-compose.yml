@@ -21,7 +21,13 @@ services:
     ports:
       - "127.0.0.1:${HOST_PORT:-4000}:4000"
     volumes:
-      - ./config.yaml:/app/config.yaml:ro
+      # config.yaml cut down to the running engines (`make sync`).
+      - type: bind
+        source: ./active.yaml
+        target: /app/config.yaml
+        read_only: true
+        bind:
+          create_host_path: false   # fail rather than create a directory
     environment:
       LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?LITELLM_MASTER_KEY must be set in .env (openssl rand -hex 24, prefixed sk-)}
       # Encrypts credentials stored in the database. Set once; changing it

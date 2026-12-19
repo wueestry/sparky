@@ -47,7 +47,7 @@ make up                     # pre-flight checks, then waits until /health answer
 make smoke                  # one chat completion over the loopback port
 ```
 
-Then `make config` in `litellm/` declares it to LiteLLM (from this stack's resolved config; already in the committed `litellm/config.yaml`) and `docker compose restart litellm` loads it.
+Then `make config` in `litellm/` declares it to LiteLLM (from this stack's resolved config; already in the committed `litellm/config.yaml`) and `make up` here restarts LiteLLM with it.
 
 Every knob of the recipe works in `.env` under the same name as upstream's (`CONTEXT`, `PARALLEL`, `VISION`, `KV_DTYPE`, `THINKING`, `DRAFTS`, `MODEL_ID`, …; see `upstream/scripts/config.sh`). `make env` re-resolves after any change; `make up` does it for you.
 

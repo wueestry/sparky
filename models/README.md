@@ -15,7 +15,7 @@ One subfolder per served model. Each is a self-contained Compose stack that:
 
 1. Create `models/<name>/`. If the model comes from an upstream recipe repo, add it as a submodule at `models/<name>/upstream` and keep it unpatched; put everything this host needs in files beside it (see `qwen3.8-flash-next/` for the pattern: upstream decides *what* runs, the compose file decides *how* it runs on rootless Docker).
 2. Give the container a short, unique name (`container_name: <name>`), join the `sparky` network, bind any debug port to `127.0.0.1` only.
-3. Run `make env` in the new folder, add an entry to `litellm/models.json` only if it needs one (a client-facing `name`, a `price_as` mapping when its served name is not in LiteLLM's price list, extra parameters), then `make config` in `litellm/` and `docker compose restart litellm`. The generator needs `.generated/compose.env` with `TF_SERVED_NAME` and `TF_PORT` and a `container_name` in the compose file.
+3. Run `make env` in the new folder, add an entry to `litellm/models.json` only if it needs one (a client-facing `name`, a `price_as` mapping when its served name is not in LiteLLM's price list, extra parameters), then `make config sync` in `litellm/`. The generator needs `.generated/compose.env` with `TF_SERVED_NAME` and `TF_PORT` and a `container_name` in the compose file.
 4. Add the folder to the table above and to the top-level `Makefile`'s `ENGINES` list.
 
 GPU memory is shared by everything: these engines claim it eagerly, so stop the other one first (`make down engine=<other>` from the repo root). On the GB10, exhausting unified memory can hang the host rather than fail cleanly.
