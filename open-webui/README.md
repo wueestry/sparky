@@ -4,7 +4,7 @@ Self-hosted [Open WebUI](https://github.com/open-webui/open-webui), a chat UI ov
 
 > **Parked.** Open WebUI is stopped for now (`docker stop open-webui`) and left out of the top-level `Makefile`. Traefik is gone, so nothing routes to it: bringing it back means publishing a port reachable only over Tailscale/NetBird. The notes below describe the old setup.
 
-Open WebUI does not talk to a model engine directly: every model it shows is one declared in [`litellm/config.yaml`](../litellm/config.yaml) (today `qwen3.8-flash-next`, served by [`models/qwen38/`](../models/qwen38/)). Ollama is no longer part of this stack.
+Open WebUI does not talk to a model engine directly: every model it shows is one declared in [`litellm/config.yaml`](../litellm/config.yaml) (today `qwen3.8-flash-next`, served by [`models/qwen3.8-flash-next/`](../models/qwen3.8-flash-next/)). Ollama is no longer part of this stack.
 
 Adapted from NVIDIA's official playbook: <https://build.nvidia.com/spark/open-webui/instructions>. Diverges in three ways: the image is version-pinned via `.env`, secrets live in `.env`, and the UI was fronted by Traefik on HTTPS instead of being published directly on `:8080`.
 

@@ -4,7 +4,7 @@ SHELL := /usr/bin/env bash
 .SUFFIXES:
 .DELETE_ON_ERROR:
 
-SERVICE := qwen4
+SERVICE := qwen4-35b-a3b
 COMPOSE := docker compose -f docker-compose.yml --env-file .generated/compose.env
 # Seconds `make up` waits for the model to load and /health to answer.
 WAIT ?= 900
@@ -24,7 +24,7 @@ init:  # internal: first-run .env
 	    echo "→ first-time setup: copying .env.example → .env"; \
 	    cp .env.example .env; \
 	fi
-	@[[ -f upstream/start.sh ]] || { echo "upstream/ is empty: git submodule update --init models/qwen4/upstream" >&2; exit 1; }
+	@[[ -f upstream/start.sh ]] || { echo "upstream/ is empty: git submodule update --init models/qwen4-35b-a3b/upstream" >&2; exit 1; }
 
 env: init  ## Regenerate .generated/ from upstream's own start.sh (image, serve args, engine variables).
 	@./scripts/resolve.sh

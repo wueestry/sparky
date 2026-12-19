@@ -11,16 +11,16 @@ SHELL := /usr/bin/env bash
 # <repo> on the host (where models/, litellm/, … are siblings; /opt on spark-1822).
 # Override ROOT if they live elsewhere.
 #
-# GPU note: qwen38 (~90 GiB: weights + KV pool + reserve) claims unified memory
+# GPU note: qwen3.8-flash-next (~90 GiB: weights + KV pool + reserve) claims unified memory
 # eagerly, so it can't share the GB10 with another eager engine added under
 # models/. litellm uses no GPU. Managing that trade-off is left
 # to you — `make down engine=<other>` first when needed.
 ROOT ?= .
 
-# Services this Makefile knows about. qwen38 lives under models/ (one
+# Services this Makefile knows about. qwen3.8-flash-next lives under models/ (one
 # subfolder per model); litellm is the gateway in front of them. open-webui is
 # parked (see open-webui/README.md) and deliberately not listed.
-ENGINES := qwen38 qwen4 litellm traefik
+ENGINES := qwen3.8-flash-next qwen4-35b-a3b litellm traefik
 
 # The shared Docker network the stacks join (all declare it external).
 NETWORK := sparky
@@ -31,21 +31,21 @@ help:  ## Show this help.
 	@awk 'BEGIN{FS=":.*##"} /^[a-zA-Z_-]+:.*##/{printf "  \033[36m%-10s\033[0m %s\n",$$1,$$2}' $(MAKEFILE_LIST)
 	@echo
 	@echo "Services: $(ENGINES)"
-	@echo "  make up engine=qwen38               — Qwen3.8 Flash Next (models/qwen38; first: make prepare there)"
-	@echo "  make up engine=qwen4                — Qwen4-35B-A3B FP8 (models/qwen4; shares the GPU with qwen38)"
+	@echo "  make up engine=qwen3.8-flash-next               — Qwen3.8 Flash Next (models/qwen3.8-flash-next; first: make prepare there)"
+	@echo "  make up engine=qwen4-35b-a3b                — Qwen4-35B-A3B FP8 (models/qwen4-35b-a3b; shares the GPU with qwen3.8-flash-next)"
 	@echo "  make up engine=litellm              — the LiteLLM gateway"
 	@echo "  make up engine=traefik              — HTTPS for NetBird clients (Let's Encrypt)"
-	@echo "  make down engine=qwen38             — stop just that service (frees the GPU memory)"
+	@echo "  make down engine=qwen3.8-flash-next             — stop just that service (frees the GPU memory)"
 	@echo
 	@echo "What's running: docker ps -a   |   what's on the GPU: nvidia-smi"
 
 up:  ## Start one service. Usage: make up engine=<name>
 	@docker network inspect $(NETWORK) >/dev/null 2>&1 || docker network create $(NETWORK) >/dev/null
 	@case "$(engine)" in \
-	    qwen38) \
-	        $(MAKE) -C "$(ROOT)/models/qwen38" up ;; \
-	    qwen4) \
-	        $(MAKE) -C "$(ROOT)/models/qwen4" up ;; \
+	    qwen3.8-flash-next) \
+	        $(MAKE) -C "$(ROOT)/models/qwen3.8-flash-next" up ;; \
+	    qwen4-35b-a3b) \
+	        $(MAKE) -C "$(ROOT)/models/qwen4-35b-a3b" up ;; \
 	    litellm) \
 	        ( cd "$(ROOT)/litellm" && docker compose up -d ) ;; \
 	    traefik) \
@@ -60,7 +60,7 @@ up:  ## Start one service. Usage: make up engine=<name>
 
 down:  ## Stop one service (leaves the others running). Usage: make down engine=<name>
 	@case "$(engine)" in \
-	    qwen38|qwen4|litellm|traefik) \
+	    qwen3.8-flash-next|qwen4-35b-a3b|litellm|traefik) \
 	        if [[ "$$(docker inspect -f '{{.State.Running}}' "$(engine)" 2>/dev/null)" == "true" ]]; then \
 	            echo "→ stopping $(engine)"; docker stop "$(engine)" >/dev/null; \
 	        else \

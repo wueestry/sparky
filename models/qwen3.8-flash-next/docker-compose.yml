@@ -1,4 +1,4 @@
-name: qwen38
+name: qwen3-8-flash-next
 
 # Qwen3.8 Flash Next on TensorFold, from MiaAI-Lab's recipe (upstream/).
 #
@@ -8,16 +8,16 @@ name: qwen38
 # only decides how the container runs. It is written for rootless Docker:
 # no host networking, no host PID/port probing, no privileged flags.
 services:
-  qwen38:
+  qwen3.8-flash-next:
     image: ${TF_IMAGE:-tensorfold-qwen38:unresolved}
-    container_name: qwen38
+    container_name: qwen3.8-flash-next
     # `no`: the model takes ~90 GiB of the GPU's
     # unified memory, so it must never start by itself beside another engine.
     restart: "no"
     networks:
       - sparky
     # Loopback-only, for curl / benchmarks (tools/bench.py). LiteLLM reaches
-    # the engine as http://qwen38:8888 over the sparky network.
+    # the engine as http://qwen3.8-flash-next:8888 over the sparky network.
     #
     # The engine is deliberately not published beyond loopback: it has no auth
     # by default, and litellm/ is the one place that holds API keys.

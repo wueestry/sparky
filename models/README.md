@@ -8,12 +8,12 @@ One subfolder per served model. Each is a self-contained Compose stack that:
 
 | Folder | Model | Source |
 |---|---|---|
-| [`qwen38/`](qwen38/) | Qwen3.8 Flash Next (NVIDIA FP4 QAD) on TensorFold, one GPU | [wueestry/qwen3.8-flash-next-single-dgx-spark-tensorfold-looped](https://github.com/wueestry/qwen3.8-flash-next-single-dgx-spark-tensorfold-looped) (fork of MiaAI-Lab's recipe), vendored as a git submodule |
-| [`qwen4/`](qwen4/) | Qwen4-35B-A3B FP8 with the DFlash2 drafter on TensorFold, one GPU, 16 streams | [MiaAI-Lab/Qwen4-35B-FP8-DGX-Spark](https://github.com/MiaAI-Lab/Qwen4-35B-FP8-DGX-Spark), vendored as a git submodule |
+| [`qwen3.8-flash-next/`](qwen3.8-flash-next/) | Qwen3.8 Flash Next (NVIDIA FP4 QAD) on TensorFold, one GPU | [wueestry/qwen3.8-flash-next-single-dgx-spark-tensorfold-looped](https://github.com/wueestry/qwen3.8-flash-next-single-dgx-spark-tensorfold-looped) (fork of MiaAI-Lab's recipe), vendored as a git submodule |
+| [`qwen4-35b-a3b/`](qwen4-35b-a3b/) | Qwen4-35B-A3B FP8 with the DFlash2 drafter on TensorFold, one GPU, 16 streams | [MiaAI-Lab/Qwen4-35B-FP8-DGX-Spark](https://github.com/MiaAI-Lab/Qwen4-35B-FP8-DGX-Spark), vendored as a git submodule |
 
 ## Adding a model
 
-1. Create `models/<name>/`. If the model comes from an upstream recipe repo, add it as a submodule at `models/<name>/upstream` and keep it unpatched; put everything this host needs in files beside it (see `qwen38/` for the pattern: upstream decides *what* runs, the compose file decides *how* it runs on rootless Docker).
+1. Create `models/<name>/`. If the model comes from an upstream recipe repo, add it as a submodule at `models/<name>/upstream` and keep it unpatched; put everything this host needs in files beside it (see `qwen3.8-flash-next/` for the pattern: upstream decides *what* runs, the compose file decides *how* it runs on rootless Docker).
 2. Give the container a short, unique name (`container_name: <name>`), join the `sparky` network, bind any debug port to `127.0.0.1` only.
 3. Run `make env` in the new folder, add an entry to `litellm/models.json` only if it needs one (a client-facing `name`, a `price_as` mapping when its served name is not in LiteLLM's price list, extra parameters), then `make config` in `litellm/` and `docker compose restart litellm`. The generator needs `.generated/compose.env` with `TF_SERVED_NAME` and `TF_PORT` and a `container_name` in the compose file.
 4. Add the folder to the table above and to the top-level `Makefile`'s `ENGINES` list.

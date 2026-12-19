@@ -32,7 +32,7 @@ TLS: both paths present publicly trusted certificates, so clients need nothing i
 ├── tailscale/     # Tailscale host service — declarative Serve config + apply helper
 ├── netbird/       # NetBird host service — settings + join commands
 ├── firewall/      # Host firewall (nftables): Tailscale + NetBird only, internet closed by default
-├── models/        # one subfolder per model recipe (qwen38/ …), served behind litellm
+├── models/        # one subfolder per model recipe (qwen3.8-flash-next/ …), served behind litellm
 ├── litellm/       # LiteLLM gateway (+ Postgres) in front of models/
 ├── traefik/       # HTTPS for NetBird clients (Let's Encrypt via Cloudflare DNS)
 ├── open-webui/    # Open WebUI (parked: stopped, not wired to anything)
@@ -54,8 +54,8 @@ Each stack has its own `README.md` — start there for deploy / configure / upgr
 | [`netbird/`](netbird/) | NetBird as a host service (`netbird` daemon, kernel WireGuard, `wt0`); policies live in the NetBird dashboard | `https://<LITELLM_HOST>` |
 | [`traefik/`](traefik/) | Traefik v3: Let's Encrypt certificate (DNS-01, Cloudflare) and one route to LiteLLM for NetBird clients; a timer renews through the firewall | `https://<LITELLM_HOST>` |
 | [`firewall/`](firewall/) | Default-deny nftables firewall: in only from Tailscale and NetBird (out also to the LAN), no registry/hostname allow-list. `make disable` / `make enable` to reach the internet on purpose; audit mode, confirm-or-revert applies | host-level |
-| [`models/qwen38/`](models/qwen38/) | Qwen3.8 Flash Next on TensorFold (MiaAI-Lab recipe as an unpatched submodule, rootless-compatible, ~5 concurrent streams, 262k context). Reached only through LiteLLM | `127.0.0.1:8889` on the host |
-| [`models/qwen4/`](models/qwen4/) | Qwen4-35B-A3B FP8 + DFlash2 drafter on TensorFold (MiaAI-Lab recipe as an unpatched submodule, 1M context, 16 streams). Shares the GPU with `qwen38`: run one at a time. Reached only through LiteLLM | `127.0.0.1:8891` on the host |
+| [`models/qwen3.8-flash-next/`](models/qwen3.8-flash-next/) | Qwen3.8 Flash Next on TensorFold (MiaAI-Lab recipe as an unpatched submodule, rootless-compatible, ~5 concurrent streams, 262k context). Reached only through LiteLLM | `127.0.0.1:8889` on the host |
+| [`models/qwen4-35b-a3b/`](models/qwen4-35b-a3b/) | Qwen4-35B-A3B FP8 + DFlash2 drafter on TensorFold (MiaAI-Lab recipe as an unpatched submodule, 1M context, 16 streams). Shares the GPU with `qwen3.8-flash-next`: run one at a time. Reached only through LiteLLM | `127.0.0.1:8891` on the host |
 | [`litellm/`](litellm/) | LiteLLM OpenAI-compatible gateway + Postgres: one endpoint and key set for every model under `models/` | Tailscale or NetBird URL above |
 | [`open-webui/`](open-webui/) | Open WebUI chat UI over LiteLLM. **Parked** — stopped, no ingress | — |
 
@@ -83,8 +83,8 @@ On a fresh host, in order:
 2. **Bring up the services.** The Qwen recipe is a git submodule and downloads ~96 GiB the first time; the gateway needs secrets in its `.env` (see [`litellm/README.md`](litellm/README.md)):
 
    ```bash
-   cd <repo> && sudo git submodule update --init models/qwen38/upstream
-   cd <repo>/models/qwen38 && make prepare && make up      # see models/qwen38/README.md
+   cd <repo> && sudo git submodule update --init models/qwen3.8-flash-next/upstream
+   cd <repo>/models/qwen3.8-flash-next && make prepare && make up      # see models/qwen3.8-flash-next/README.md
    cd <repo>/litellm       && cp .env.example .env         # fill the three secrets
    docker volume create litellm-db && docker compose up -d
    ```
@@ -155,13 +155,13 @@ Host-local files outside git stay put across pulls — each stack's `.env` (secr
 The top-level [`Makefile`](Makefile) (run it from `<repo>`) is a thin wrapper over the LLM services — it acts on **one service at a time and never touches the others**:
 
 ```bash
-make up engine=qwen38                # Qwen3.8 Flash Next (models/qwen38; `make prepare` there first)
-make up engine=qwen4                 # Qwen4-35B-A3B FP8 (models/qwen4; `make prepare` there first, stop qwen38 first)
+make up engine=qwen3.8-flash-next                # Qwen3.8 Flash Next (models/qwen3.8-flash-next; `make prepare` there first)
+make up engine=qwen4-35b-a3b                 # Qwen4-35B-A3B FP8 (models/qwen4-35b-a3b; `make prepare` there first, stop qwen3.8-flash-next first)
 make up engine=litellm               # the gateway (no GPU)
-make down engine=qwen38              # stop just that one; the rest keep running
+make down engine=qwen3.8-flash-next              # stop just that one; the rest keep running
 ```
 
-Services are `qwen38`, `qwen4`, `litellm`, `traefik`. `up engine=qwen38` delegates to that stack's own `make up` (pre-flight checks, then waits for `/health`); the others run `docker compose up -d` in their directory. For what's running use `docker ps -a`; for what's actually on the GPU use `nvidia-smi`.
+Services are `qwen3.8-flash-next`, `qwen4-35b-a3b`, `litellm`, `traefik`. `up engine=qwen3.8-flash-next` delegates to that stack's own `make up` (pre-flight checks, then waits for `/health`); the others run `docker compose up -d` in their directory. For what's running use `docker ps -a`; for what's actually on the GPU use `nvidia-smi`.
 
 The Qwen engine claims ~90 GiB of the GB10's unified memory eagerly and can't co-reside with another eager engine. The Makefile deliberately **doesn't** enforce that trade-off — run `make down engine=<other>` first when you add a second engine under `models/` and need the whole GPU (a "running" container isn't necessarily on the GPU).
 

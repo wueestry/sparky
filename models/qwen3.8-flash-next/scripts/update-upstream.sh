@@ -35,5 +35,5 @@ cat <<MSG
 update: upstream is now ${new:0:12}. Next:
   make prepare && make check     # new image / checkpoint pin, new arguments
   make up && make smoke
-  git add models/qwen38/upstream && git commit   # records the bump
+  git add models/qwen3.8-flash-next/upstream && git commit   # records the bump
 MSG

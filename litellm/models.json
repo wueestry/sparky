@@ -1,13 +1,13 @@
 {
-  "qwen38": {
+  "qwen3.8-flash-next": {
     "price_as": "qwen3.8-flash",
     "litellm_params": {
-      "api_key": "os.environ/QWEN38_API_KEY",
+      "api_key": "os.environ/QWEN3_8_FLASH_NEXT_API_KEY",
       "timeout": 1800,
       "stream_timeout": 1800
     }
   },
-  "qwen4": {
+  "qwen4-35b-a3b": {
     "name": "qwen4-35b-a3b",
     "litellm_params": {
       "max_tokens": 32768

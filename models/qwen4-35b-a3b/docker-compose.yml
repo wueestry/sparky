@@ -1,4 +1,4 @@
-name: qwen4
+name: qwen4-35b-a3b
 
 # Qwen4-35B-A3B (FP8) + DFlash2 drafter on TensorFold, from MiaAI-Lab's recipe
 # (upstream/).
@@ -9,15 +9,15 @@ name: qwen4
 # only decides how the container runs. It is written for rootless Docker:
 # no host networking, no published port beyond loopback, no restart.
 services:
-  qwen4:
+  qwen4-35b-a3b:
     image: ${TF_IMAGE:-tensorfold:unresolved}
-    container_name: qwen4
+    container_name: qwen4-35b-a3b
     # `no`: the engine claims unified memory eagerly, so it must never start
     # by itself beside another engine.
     restart: "no"
     networks:
       - sparky
-    # Loopback-only, for curl. LiteLLM reaches the engine as http://qwen4:8891
+    # Loopback-only, for curl. LiteLLM reaches the engine as http://qwen4-35b-a3b:8891
     # over the sparky network.
     #
     # The engine is deliberately not published beyond loopback: it has no auth,

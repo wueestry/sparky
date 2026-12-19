@@ -1,6 +1,6 @@
 [submodule "models/qwen38/upstream"]
-	path = models/qwen38/upstream
+	path = models/qwen3.8-flash-next/upstream
 	url = https://github.com/wueestry/qwen3.8-flash-next-single-dgx-spark-tensorfold-looped
 [submodule "models/qwen4/upstream"]
-	path = models/qwen4/upstream
+	path = models/qwen4-35b-a3b/upstream
 	url = https://github.com/MiaAI-Lab/Qwen4-35B-FP8-DGX-Spark

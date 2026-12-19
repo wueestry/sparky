@@ -21,7 +21,7 @@ updates:
           - "*"
 
   # Upstream recipes vendored under models/. A bump here is a prompt to run
-  # `make update`-style checks (see models/qwen38/README.md), not something to
+  # `make update`-style checks (see models/qwen3.8-flash-next/README.md), not something to
   # merge unreviewed: the compose overlay depends on upstream's start.sh format.
   - package-ecosystem: gitsubmodule
     directory: /
