@@ -6,13 +6,13 @@
 # for spend tracking (the models run locally).
 
 model_list:
-  # models/qwen38
+  # models/qwen3.8-flash-next
   # price: aihubmix/qwen3.8-flash (cheapest of 9)
   - model_name: qwen3.8-flash-next
     litellm_params:
-      model: openai/Qwen3.8-Flash-Next
-      api_base: http://qwen38:8888/v1
-      api_key: os.environ/QWEN38_API_KEY
+      model: hosted_vllm/Qwen3.8-Flash-Next
+      api_base: http://qwen3.8-flash-next:8888/v1
+      api_key: os.environ/QWEN3_8_FLASH_NEXT_API_KEY
       timeout: 1800
       stream_timeout: 1800
     model_info:
@@ -21,12 +21,12 @@ model_list:
       cache_read_input_token_cost: 0.000000014075
       cache_creation_input_token_cost: 0.000000175937
 
-  # models/qwen4
+  # models/qwen4-35b-a3b
   # price: empiriolabs/qwen4-35b-a3b
   - model_name: qwen4-35b-a3b
     litellm_params:
-      model: openai/Qwen4-35B-FP8
-      api_base: http://qwen4:8891/v1
+      model: hosted_vllm/Qwen4-35B-FP8
+      api_base: http://qwen4-35b-a3b:8891/v1
       api_key: not-needed-local-backend
       max_tokens: 32768
     model_info:

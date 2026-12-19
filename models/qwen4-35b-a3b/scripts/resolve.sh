@@ -20,7 +20,7 @@ set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 
 die() { echo "resolve: $*" >&2; exit 1; }
-[[ -f upstream/start.sh ]] || die "upstream/ is empty: git submodule update --init models/qwen4/upstream"
+[[ -f upstream/start.sh ]] || die "upstream/ is empty: git submodule update --init models/qwen4-35b-a3b/upstream"
 
 GEN=.generated
 mkdir -p "$GEN"

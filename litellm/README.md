@@ -4,7 +4,7 @@
 
 ```
 tailnet client ──> tailscaled (TLS) ──> 127.0.0.1:4000 ─┐
-netbird client ──> wt0 ──> traefik (TLS) ───────────────┴─> litellm:4000 ──> qwen38:8888   (models/qwen38)
+netbird client ──> wt0 ──> traefik (TLS) ───────────────┴─> litellm:4000 ──> qwen3.8-flash-next:8888   (models/qwen3.8-flash-next)
                                                                │
                                                                └─ litellm-db (Postgres: keys, spend)   [private network, not on `sparky`]
 ```
@@ -41,8 +41,8 @@ The master key is for admin use. Issue one virtual key per client (`/key/generat
 
 ```bash
 # once per stack, and after changing its .env or bumping its upstream/:
-make -C <repo>/models/qwen38 env
-make -C <repo>/models/qwen4 env
+make -C <repo>/models/qwen3.8-flash-next env
+make -C <repo>/models/qwen4-35b-a3b env
 cd <repo>/litellm
 make -C ../firewall disable MINUTES=10   # only if the price list must be (re)downloaded
 make config                              # REFRESH=1 re-downloads the prices
@@ -53,12 +53,12 @@ Where each part comes from:
 
 | In `config.yaml` | From |
 |---|---|
-| served name (`model: openai/<name>`), port, container (`api_base`) | the stack's own resolver output (`models/<stack>/.generated/compose.env`, i.e. upstream's recipe) and its `container_name` |
+| served name (`model: hosted_vllm/<name>`), port, container (`api_base`) | the stack's own resolver output (`models/<stack>/.generated/compose.env`, i.e. upstream's recipe) and its `container_name` |
 | prices (`model_info`) | [LiteLLM's price list](https://raw.githubusercontent.com/BerriAI/litellm/refs/heads/main/model_prices_and_context_window.json), cached in `.cache/`: the **cheapest** entry from any provider whose model name equals the client-facing name (or `price_as`), case-insensitive; free (0) entries are skipped |
 | `router_settings`, `litellm_settings`, `general_settings` | `config.base.yaml` |
 | client-facing `name`, `price_as`, extra `litellm_params` (timeouts, `max_tokens`, `api_key`) | `models.json`, keyed by stack |
 
-The client-facing name defaults to the served name, lowercased. Set `"name"` in `models.json` when clients already use another one (`qwen4` is exposed as `qwen4-35b-a3b`, which existing keys call). If no price matches, `make config` stops and tells you to add a mapping, e.g. `"qwen38": {"price_as": "qwen3.8-flash"}` for `qwen3.8-flash-next`; `"price_as": false` leaves a model deliberately unpriced. The prices are hypothetical hosted prices, only there so spend tracking shows plausible numbers for local models.
+The client-facing name defaults to the served name, lowercased. Set `"name"` in `models.json` when clients already use another one (`Qwen4-35B-FP8` is exposed as `qwen4-35b-a3b`, which existing keys call). If no price matches, `make config` stops and tells you to add a mapping, e.g. `"qwen3.8-flash-next": {"price_as": "qwen3.8-flash"}` for `qwen3.8-flash-next`; `"price_as": false` leaves a model deliberately unpriced. The prices are hypothetical hosted prices, only there so spend tracking shows plausible numbers for local models.
 
 Backends are reached by container name over the `sparky` network, which is why model stacks need no host ports beyond loopback. `make test` runs the generator's tests.
 

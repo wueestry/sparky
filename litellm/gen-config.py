@@ -111,7 +111,7 @@ def entry_for(stack, stack_dir, overrides, prices):
     served, port = env["TF_SERVED_NAME"], env["TF_PORT"]
     name = overrides.get("name") or served.lower()
 
-    params = {"model": f"openai/{served}",
+    params = {"model": f"hosted_vllm/{served}",
               "api_base": f"http://{container_name(stack_dir)}:{port}/v1",
               "api_key": DEFAULT_API_KEY}
     params.update(overrides.get("litellm_params", {}))

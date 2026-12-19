@@ -61,10 +61,10 @@ class Generate(unittest.TestCase):
             return g.generate(md, overrides, prices, "general_settings:\n  x: 1\n", "test")
 
     def test_entry_from_resolver_output(self):
-        out = self.gen({"qwen4": ("Qwen4-35B-FP8", "8891", "qwen4")}, {"qwen4": {"name": "qwen4-35b-a3b"}})
+        out = self.gen({"qwen4-35b-a3b": ("Qwen4-35B-FP8", "8891", "qwen4-35b-a3b")}, {"qwen4-35b-a3b": {"name": "qwen4-35b-a3b"}})
         self.assertIn("- model_name: qwen4-35b-a3b", out)
-        self.assertIn("model: openai/Qwen4-35B-FP8", out)
-        self.assertIn("api_base: http://qwen4:8891/v1", out)
+        self.assertIn("model: hosted_vllm/Qwen4-35B-FP8", out)
+        self.assertIn("api_base: http://qwen4-35b-a3b:8891/v1", out)
         self.assertIn("input_cost_per_token: 0.000000057", out)
         self.assertIn("# price: dashscope/qwen4-35b-a3b", out)
         self.assertNotIn("cache_read_input_token_cost", out)  # the entry has none
@@ -75,11 +75,11 @@ class Generate(unittest.TestCase):
         self.assertIn("- model_name: qwen4-35b-a3b", out)
 
     def test_price_as_maps_an_unmatched_model(self):
-        stacks = {"qwen38": ("Qwen3.8-Flash-Next", "8888", "qwen38")}
+        stacks = {"qwen3.8-flash-next": ("Qwen3.8-Flash-Next", "8888", "qwen3.8-flash-next")}
         with self.assertRaises(g.Error) as e:
             self.gen(stacks, {})
         self.assertIn("price_as", str(e.exception))
-        out = self.gen(stacks, {"qwen38": {"price_as": "qwen3.8-flash"}})
+        out = self.gen(stacks, {"qwen3.8-flash-next": {"price_as": "qwen3.8-flash"}})
         self.assertIn("# price: cheap/QWEN3.8-flash (cheapest of 3)", out)
         self.assertIn("output_cost_per_token: 0.0000009", out)
 
@@ -89,15 +89,15 @@ class Generate(unittest.TestCase):
         self.assertIn("deliberately unpriced", out)
 
     def test_extra_params_and_overridden_api_key(self):
-        out = self.gen({"qwen4": ("Qwen4-35B-FP8", "8891", "qwen4")},
-                       {"qwen4": {"name": "qwen4-35b-a3b",
+        out = self.gen({"qwen4-35b-a3b": ("Qwen4-35B-FP8", "8891", "qwen4-35b-a3b")},
+                       {"qwen4-35b-a3b": {"name": "qwen4-35b-a3b",
                                   "litellm_params": {"api_key": "os.environ/K", "timeout": 1800, "max_tokens": 32768}}})
         self.assertIn("api_key: os.environ/K", out)
         self.assertNotIn("not-needed-local-backend", out)
         self.assertIn("timeout: 1800", out)
 
     def test_container_name_not_stack_name(self):
-        out = self.gen({"qwen4": ("Qwen4-35B-FP8", "8891", "some-container")}, {"qwen4": {"name": "qwen4-35b-a3b"}})
+        out = self.gen({"qwen4-35b-a3b": ("Qwen4-35B-FP8", "8891", "some-container")}, {"qwen4-35b-a3b": {"name": "qwen4-35b-a3b"}})
         self.assertIn("http://some-container:8891/v1", out)
 
     def test_missing_resolver_output_is_an_error(self):
