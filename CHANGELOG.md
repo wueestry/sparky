@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ## [Unreleased]
 
+- **LiteLLM lists only the running engines.** It loads `litellm/active.yaml`, cut from `config.yaml` by `litellm/active-config.py`; `make up` / `make down` of an engine rewrite it and restart `litellm` if it changed. On an existing host run `make up engine=litellm` once, to create the file and recreate the container.
+
 ### Changed
 
 - **The model stacks carry the models' names**: `models/qwen38/` is now `models/qwen3.8-flash-next/` and `models/qwen4/` is `models/qwen4-35b-a3b/`, along with their compose services, containers and `engine=` names (the compose project of the first is `qwen3-8-flash-next`, since dots are not allowed there). `QWEN38_API_KEY` is now `QWEN3_8_FLASH_NEXT_API_KEY`. Client-facing LiteLLM model names are unchanged. On an existing host: remove the old containers (`docker rm -f qwen38 qwen4`), `git submodule sync`, `make up` the engine under its new name and `docker compose up -d` in `litellm/`. Older entries below use the old names.

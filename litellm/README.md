@@ -22,7 +22,7 @@ cp .env.example .env
 # fill LITELLM_MASTER_KEY (sk-…), LITELLM_SALT_KEY, POSTGRES_PASSWORD:  openssl rand -hex 24
 docker network create sparky         # once; shared with the model stacks
 docker volume create litellm-db      # once; external so `down -v` can never delete keys
-docker compose up -d
+make up
 ```
 
 The password is embedded in a URL, so keep it to hex or alphanumerics.
@@ -46,7 +46,7 @@ make -C <repo>/models/qwen4-35b-a3b env
 cd <repo>/litellm
 make -C ../firewall disable MINUTES=10   # only if the price list must be (re)downloaded
 make config                              # REFRESH=1 re-downloads the prices
-git diff config.yaml && docker compose restart litellm
+git diff config.yaml && make sync
 ```
 
 Where each part comes from:
@@ -64,7 +64,7 @@ Backends are reached by container name over the `sparky` network, which is why m
 
 Defaults chosen for a single GPU: `num_retries: 0` (retrying a failed long request only queues more work), 30-minute timeouts (a 130k-token prefill alone takes about a minute), `drop_params: true` (parameters a backend doesn't know are dropped instead of failing the request).
 
-If a backend is down, LiteLLM returns an error for that model; it does not start it. Start the engine with `make up engine=<name>` from the repo root.
+LiteLLM does not load `config.yaml` itself but `active.yaml` (gitignored): the same file with only the models whose engine container is running. `make sync` rewrites it and restarts `litellm` if it changed (a short gateway outage). Every `make up` and `make down`, from the repo root or in a stack, runs it, so a stopped model is not listed. An engine stopped or started any other way (`docker stop`, a crash, a reboot) is picked up at the next `make sync`.
 
 ## Upgrades
 

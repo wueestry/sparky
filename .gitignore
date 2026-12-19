@@ -49,6 +49,9 @@ nvidia
 NVIDIA AI Workbench
 hf
 
+# config.yaml cut down to the running engines (litellm/Makefile `make sync`).
+litellm/active.yaml
+
 # LiteLLM price list (litellm/Makefile `make prices`).
 litellm/.cache/
 __pycache__/

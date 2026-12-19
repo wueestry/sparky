@@ -47,7 +47,7 @@ up:  ## Start one service. Usage: make up engine=<name>
 	    qwen4-35b-a3b) \
 	        $(MAKE) -C "$(ROOT)/models/qwen4-35b-a3b" up ;; \
 	    litellm) \
-	        ( cd "$(ROOT)/litellm" && docker compose up -d ) ;; \
+	        $(MAKE) -C "$(ROOT)/litellm" up ;; \
 	    traefik) \
 	        ( cd "$(ROOT)/traefik" && docker compose up -d ) ;; \
 	    "") \
@@ -65,7 +65,8 @@ down:  ## Stop one service (leaves the others running). Usage: make down engine=
 	            echo "→ stopping $(engine)"; docker stop "$(engine)" >/dev/null; \
 	        else \
 	            echo "$(engine) is not running"; \
-	        fi ;; \
+	        fi; \
+	        $(MAKE) --no-print-directory -C "$(ROOT)/litellm" sync ;; \
 	    "") \
 	        echo "usage: make down engine=<name>" >&2; \
 	        echo "engines: $(ENGINES)" >&2; exit 64 ;; \

@@ -86,7 +86,7 @@ On a fresh host, in order:
    cd <repo> && sudo git submodule update --init models/qwen3.8-flash-next/upstream
    cd <repo>/models/qwen3.8-flash-next && make prepare && make up      # see models/qwen3.8-flash-next/README.md
    cd <repo>/litellm       && cp .env.example .env         # fill the three secrets
-   docker volume create litellm-db && docker compose up -d
+   docker volume create litellm-db && make up
    ```
 
 3. **Tailscale** — install it from [Tailscale's package](https://tailscale.com/kb/1031/install-linux), then:
@@ -161,7 +161,7 @@ make up engine=litellm               # the gateway (no GPU)
 make down engine=qwen3.8-flash-next              # stop just that one; the rest keep running
 ```
 
-Services are `qwen3.8-flash-next`, `qwen4-35b-a3b`, `litellm`, `traefik`. `up engine=qwen3.8-flash-next` delegates to that stack's own `make up` (pre-flight checks, then waits for `/health`); the others run `docker compose up -d` in their directory. For what's running use `docker ps -a`; for what's actually on the GPU use `nvidia-smi`.
+Services are `qwen3.8-flash-next`, `qwen4-35b-a3b`, `litellm`, `traefik`. `up engine=qwen3.8-flash-next` delegates to that stack's own `make up` (pre-flight checks, then waits for `/health`); `litellm` runs `make up` in `litellm/`, `traefik` runs `docker compose up -d`. `up` and `down` of an engine also restart LiteLLM so it lists only the running models. For what's running use `docker ps -a`; for what's actually on the GPU use `nvidia-smi`.
 
 The Qwen engine claims ~90 GiB of the GB10's unified memory eagerly and can't co-reside with another eager engine. The Makefile deliberately **doesn't** enforce that trade-off — run `make down engine=<other>` first when you add a second engine under `models/` and need the whole GPU (a "running" container isn't necessarily on the GPU).
 

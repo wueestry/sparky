@@ -42,9 +42,11 @@ check: env  ## Pre-flight: docker, image, checkpoint, drafter, serve arguments, 
 
 up: check  ## Start the engine and wait until /health answers (loading takes a few minutes).
 	$(COMPOSE) up -d --wait --wait-timeout $(WAIT)
+	@$(MAKE) --no-print-directory -C ../../litellm sync
 
 down:  ## Stop the engine and free its GPU memory.
 	@if [[ -f .generated/compose.env ]]; then $(COMPOSE) down; else docker rm -f $(SERVICE) >/dev/null 2>&1 || true; fi
+	@$(MAKE) --no-print-directory -C ../../litellm sync
 
 logs:  ## Follow the engine log.
 	docker logs -f --tail 100 $(SERVICE)
