@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ## [Unreleased]
 
+- **`models/mistral5-nemochonk-nano/`**: Mistral 5 Nano (NemoChonk 95B-A7B) on Mistral's vLLM fork, from [tonyd2wild's recipe](https://github.com/tonyd2wild/Mistral5-NemoChonk-Nano-DGX-Spark) as an unpatched submodule pinned at `340d87d` (port 8893, `make up engine=mistral5-nemochonk-nano`, listed in LiteLLM as `mistral5-nemochonk-nano`, unpriced). `litellm/gen-config.py` now writes list parameters as YAML lists. Installed and started once: the smoke test and a request through LiteLLM passed; speed and quality were not measured.
+
 - **`models/glm-5.3-flash/`**: GLM-5.3-Flash (EXL3 2.5bpw) with the DFlash2 drafter on TensorFold, from [MiaAI-Lab's recipe](https://github.com/MiaAI-Lab/GLM-5.3-Flash-1210-DGX-Spark) as an unpatched submodule pinned at `ccfc2be`, set up like the other stacks (port 8892, `make up engine=glm-5.3-flash`, listed in LiteLLM as `glm-5.3-flash`). Upstream's memory guard and its retry with a smaller context window are not carried over. The image has not been built and the engine has not been started.
 
 - **LiteLLM lists only the running engines.** It loads `litellm/active.yaml`, cut from `config.yaml` by `litellm/active-config.py`; `make up` / `make down` of an engine rewrite it and restart `litellm` if it changed. On an existing host run `make up engine=litellm` once, to create the file and recreate the container.

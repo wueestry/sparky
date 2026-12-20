@@ -1,0 +1,53 @@
+name: mistral5-nemochonk-nano
+
+# Mistral 5 Nano (NemoChonk 95B-A7B) on Mistral's vLLM fork, from tonyd2wild's
+# recipe (upstream/), single Spark.
+#
+# The fork and its venv live in NEMO_HOME (`make prepare`); the container runs
+# upstream's scripts/serve.sh with the environment its start.sh would pass
+# (.generated/override.yml, from `make env`).
+services:
+  mistral5-nemochonk-nano:
+    image: ${TF_IMAGE:-vllm/vllm-omni:unresolved}
+    container_name: mistral5-nemochonk-nano
+    # `no`: the model takes ~100 GiB of unified memory, so it must never start
+    # by itself beside another engine.
+    restart: "no"
+    init: true
+    networks:
+      - sparky
+    # Loopback-only, for curl. LiteLLM reaches the engine as
+    # http://mistral5-nemochonk-nano:8000 over the sparky network. No auth.
+    ports:
+      - "127.0.0.1:${TF_HOST_PORT:-8893}:${TF_PORT:-8000}"
+    ipc: host
+    ulimits:
+      memlock: { soft: -1, hard: -1 }
+      stack: 67108864
+    entrypoint: ["bash", "/recipe/scripts/serve.sh"]
+    stop_grace_period: 45s
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:${TF_PORT:-8000}/health', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 1800s
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  sparky:
+    external: true
+    name: sparky

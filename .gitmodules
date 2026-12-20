@@ -7,3 +7,6 @@
 [submodule "models/glm-5.3-flash/upstream"]
 	path = models/glm-5.3-flash/upstream
 	url = https://github.com/MiaAI-Lab/GLM-5.3-Flash-1210-DGX-Spark
+[submodule "models/mistral5-nemochonk-nano/upstream"]
+	path = models/mistral5-nemochonk-nano/upstream
+	url = https://github.com/tonyd2wild/Mistral5-NemoChonk-Nano-DGX-Spark.git
