@@ -4,3 +4,6 @@
 [submodule "models/qwen4/upstream"]
 	path = models/qwen4-35b-a3b/upstream
 	url = https://github.com/MiaAI-Lab/Qwen4-35B-FP8-DGX-Spark
+[submodule "models/glm-5.3-flash/upstream"]
+	path = models/glm-5.3-flash/upstream
+	url = https://github.com/MiaAI-Lab/GLM-5.3-Flash-1210-DGX-Spark

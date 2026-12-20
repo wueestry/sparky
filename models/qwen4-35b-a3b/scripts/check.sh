@@ -39,7 +39,7 @@ ok "serve arguments accepted"
 
 # GPU memory is shared with every other eager engine; on the GB10 running out
 # of unified memory can hang the host.
-others=$(docker ps --filter name='^qwen3.8-flash-next$' --format '{{.Names}}')
+others=$(docker ps --filter name='^(qwen3\.8-flash-next|glm-5\.3-flash)$' --format '{{.Names}}')
 if [[ -n "$others" ]]; then
   [[ "${MEM_CHECK:-1}" == 0 ]] && echo "check: warning: $others is running and shares the GPU memory" ||
     die "$others is running and shares the GPU memory (MEM_CHECK=0 starts anyway; make down engine=$others from the repo root)"
