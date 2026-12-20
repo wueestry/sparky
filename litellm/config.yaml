@@ -20,6 +20,17 @@ model_list:
       output_cost_per_token: 0.0000002
       cache_read_input_token_cost: 0.000000012
 
+  # models/mistral5-nemochonk-nano
+  # (deliberately unpriced)
+  - model_name: mistral5-nemochonk-nano
+    litellm_params:
+      model: hosted_vllm/nemochonk-nano
+      api_base: http://mistral5-nemochonk-nano:8000/v1
+      api_key: not-needed-local-backend
+      timeout: 1800
+      stream_timeout: 1800
+      additional_drop_params: ["chat_template_kwargs"]
+
   # models/qwen3.8-flash-next
   # price: aihubmix/qwen3.8-flash (cheapest of 9)
   - model_name: qwen3.8-flash-next

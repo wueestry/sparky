@@ -56,6 +56,7 @@ Each stack has its own `README.md` — start there for deploy / configure / upgr
 | [`firewall/`](firewall/) | Default-deny nftables firewall: in only from Tailscale and NetBird (out also to the LAN), no registry/hostname allow-list. `make disable` / `make enable` to reach the internet on purpose; audit mode, confirm-or-revert applies | host-level |
 | [`models/qwen3.8-flash-next/`](models/qwen3.8-flash-next/) | Qwen3.8 Flash Next on TensorFold (MiaAI-Lab recipe as an unpatched submodule, rootless-compatible, ~5 concurrent streams, 262k context). Reached only through LiteLLM | `127.0.0.1:8889` on the host |
 | [`models/glm-5.3-flash/`](models/glm-5.3-flash/) | GLM-5.3-Flash + DFlash2 drafter on TensorFold (MiaAI-Lab recipe as an unpatched submodule, 4 streams). Needs ~100 GiB: run it alone. Reached only through LiteLLM | `127.0.0.1:8892` on the host |
+| [`models/mistral5-nemochonk-nano/`](models/mistral5-nemochonk-nano/) | Mistral 5 Nano (NemoChonk 95B-A7B) on Mistral's vLLM fork (tonyd2wild's recipe as an unpatched submodule, 1M context, 16 streams). Needs ~100 GiB: run it alone. Reached only through LiteLLM | `127.0.0.1:8893` on the host |
 | [`models/qwen4-35b-a3b/`](models/qwen4-35b-a3b/) | Qwen4-35B-A3B FP8 + DFlash2 drafter on TensorFold (MiaAI-Lab recipe as an unpatched submodule, 1M context, 16 streams). Shares the GPU with `qwen3.8-flash-next`: run one at a time. Reached only through LiteLLM | `127.0.0.1:8891` on the host |
 | [`litellm/`](litellm/) | LiteLLM OpenAI-compatible gateway + Postgres: one endpoint and key set for every model under `models/` | Tailscale or NetBird URL above |
 | [`open-webui/`](open-webui/) | Open WebUI chat UI over LiteLLM. **Parked** — stopped, no ingress | — |
@@ -160,10 +161,11 @@ make up engine=qwen3.8-flash-next                # Qwen3.8 Flash Next (models/qw
 make up engine=qwen4-35b-a3b                 # Qwen4-35B-A3B FP8 (models/qwen4-35b-a3b; `make prepare` there first, stop qwen3.8-flash-next first)
 make up engine=litellm               # the gateway (no GPU)
 make up engine=glm-5.3-flash                 # GLM-5.3-Flash (models/glm-5.3-flash; `make prepare` there first, stop the others first)
+make up engine=mistral5-nemochonk-nano       # Mistral 5 Nano (models/mistral5-nemochonk-nano; `make prepare` there first, stop the others first)
 make down engine=qwen3.8-flash-next              # stop just that one; the rest keep running
 ```
 
-Services are `qwen3.8-flash-next`, `qwen4-35b-a3b`, `glm-5.3-flash`, `litellm`, `traefik`. `up engine=qwen3.8-flash-next` delegates to that stack's own `make up` (pre-flight checks, then waits for `/health`); `litellm` runs `make up` in `litellm/`, `traefik` runs `docker compose up -d`. `up` and `down` of an engine also restart LiteLLM so it lists only the running models. For what's running use `docker ps -a`; for what's actually on the GPU use `nvidia-smi`.
+Services are `qwen3.8-flash-next`, `qwen4-35b-a3b`, `glm-5.3-flash`, `mistral5-nemochonk-nano`, `litellm`, `traefik`. `up engine=qwen3.8-flash-next` delegates to that stack's own `make up` (pre-flight checks, then waits for `/health`); `litellm` runs `make up` in `litellm/`, `traefik` runs `docker compose up -d`. `up` and `down` of an engine also restart LiteLLM so it lists only the running models. For what's running use `docker ps -a`; for what's actually on the GPU use `nvidia-smi`.
 
 The Qwen engine claims ~90 GiB of the GB10's unified memory eagerly and can't co-reside with another eager engine. The Makefile deliberately **doesn't** enforce that trade-off — run `make down engine=<other>` first when you add a second engine under `models/` and need the whole GPU (a "running" container isn't necessarily on the GPU).
 
