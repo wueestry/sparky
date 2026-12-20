@@ -8,7 +8,7 @@ SERVICE := qwen3.8-flash-next
 COMPOSE := docker compose -f docker-compose.yml --env-file .generated/compose.env
 # Seconds `make up` waits for the model to load and /health to answer.
 WAIT ?= 1800
-REF ?= origin/main
+REF ?= origin/upstream
 
 .PHONY: help init env prepare check up down logs status smoke update
 
@@ -16,7 +16,7 @@ help:  ## Show this help.
 	@awk 'BEGIN{FS=":.*##"} /^[a-zA-Z_-]+:.*##/{printf "  \033[36m%-10s\033[0m %s\n",$$1,$$2}' $(MAKEFILE_LIST)
 	@echo
 	@echo "First time:  make prepare   (builds/pulls the image, downloads ~96 GiB) → make up"
-	@echo "Upgrading:   make update [REF=<sha|origin/main>] → make prepare check up smoke"
+	@echo "Upgrading:   make update [REF=<sha|origin/upstream>] → make prepare check up smoke"
 	@echo "Settings:    .env (every upstream/scripts/config.sh knob works) — see .env.example"
 
 init:  # internal: first-run .env

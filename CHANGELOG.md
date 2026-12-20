@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ## [Unreleased]
 
+- **`models/qwen3.8-flash-next/`** now tracks the `upstream` branch of [our non-looped fork](https://github.com/wueestry/qwen3.8-flash-next-single-dgx-spark-tensorfold/tree/upstream) (`4238157`, TensorFold v1.2.7). The loop adapter is gone with it: `LOOP` / `LOOP_PASSES` in `.env` do nothing. `make update` defaults to `origin/upstream`.
+
 - **LiteLLM lists only the running engines.** It loads `litellm/active.yaml`, cut from `config.yaml` by `litellm/active-config.py`; `make up` / `make down` of an engine rewrite it and restart `litellm` if it changed. On an existing host run `make up engine=litellm` once, to create the file and recreate the container.
 
 ### Changed
