@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Turn upstream's start.sh into inputs for docker-compose.yml.
 #
-# Upstream keeps an idle container and `docker exec`s scripts/serve.sh in it,
-# with the variant's environment. This stack runs serve.sh as the container's
-# own process instead, so it only needs that environment: it runs start.sh
-# against a stand-in `docker` (docker-shim.sh) and reads the `-e` flags.
+# start.sh ends in one `docker run -d`. This runs it against a stand-in `docker`
+# (docker-shim.sh) and takes the image, environment, mounts and engine command
+# from that call; the compose file keeps the network, restart policy and health
+# check.
 #
 # Writes .generated/{compose.env,override.yml}. Exit 1 when upstream no longer
 # has the shape this expects (`make update` relies on it).
@@ -12,56 +12,67 @@ set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 
 die() { echo "resolve: $*" >&2; exit 1; }
-[[ -f upstream/scripts/start.sh ]] || die "upstream/ is empty: git submodule update --init models/mistral5-nemochonk-nano/upstream"
+[[ -f upstream/start.sh ]] || die "upstream/ is empty: git submodule update --init models/mistral5-nemochonk-nano/upstream"
+
+# Settings of the recipe this stack used before: ignored by this one, so say it.
+if [[ -f .env ]] && old=$(grep -oE '^[[:space:]]*(export[[:space:]]+)?(NEMO_HOME|VARIANT|MAXLEN|MAXSEQS|GMU|MTP_TOKENS)=' .env); then
+  die ".env has settings of the previous recipe ($(tr -d '=' <<<"$old" | xargs)): see .env.example for the new names"
+fi
 
 GEN=.generated
-mkdir -p "$GEN/shim" "$GEN/dry-home"
+mkdir -p "$GEN/shim"
 ln -sf "$PWD/scripts/docker-shim.sh" "$GEN/shim/docker"
-
-# The .env values for the lines below.
-vars=$(./scripts/run-upstream.sh bash -c 'printf "home=%q\nmodel=%q\nhost_port=%q\nport=%q\n" "$NEMO_HOME" "$MODEL_DIR" "${HOST_PORT:-8893}" "${PORT:-8000}"')
-eval "$vars"
-image=$(./scripts/run-upstream.sh bash -c 'source upstream/scripts/common.sh && echo "$IMAGE"')
-
-capture=$PWD/$GEN/docker-exec
-rm -f "$capture"
-# NEMO_HOME is a throwaway here: start.sh creates a log link in it.
-PATH="$PWD/$GEN/shim:$PATH" SHIM_CAPTURE=$capture NEMO_HOME="$PWD/$GEN/dry-home" WAIT=0 \
-  ./scripts/run-upstream.sh upstream/scripts/start.sh >/dev/null || die "upstream/scripts/start.sh failed"
-[[ -s $capture ]] || die "upstream/scripts/start.sh started no server"
+capture=$PWD/$GEN/docker-run
+rm -f "$capture" "$capture.q2"
+PATH="$PWD/$GEN/shim:$PATH" SHIM_CAPTURE=$capture \
+  ./scripts/run-upstream.sh upstream/start.sh >/dev/null || die "upstream/start.sh failed"
+[[ -s $capture ]] || die "upstream/start.sh started no server"
 
 umask 077
-python3 - "$capture" "$image" "$port" "$host_port" "$model" "$home" "$PWD/upstream" "$GEN" <<'PY'
-import json, re, sys
+python3 - "$capture" "$GEN" <<'PY'
+import json, sys
 
-capture, image, port, host_port, model, home, recipe, gen = sys.argv[1:]
+capture, gen = sys.argv[1:]
 die = lambda msg: sys.exit(f"resolve: {msg}")
 args = open(capture, "rb").read().decode().split("\0")[:-1]
-# exec -d [-e K=V]... <container> bash -c "/recipe/scripts/serve.sh  > log"
-env, i = [], 2
-while args[i] == "-e":
-    env.append(args[i + 1])
+
+# run -d [--flag value]... <image> <engine command>
+opts, i = {}, 2
+known = {"--name", "--restart", "--gpus", "--ipc", "-e", "-p", "-v"}
+while i < len(args) and args[i].startswith("-"):
+    if args[i] not in known:
+        die(f"upstream's docker run has a new option: {args[i]}")
+    opts.setdefault(args[i], []).append(args[i + 1])
     i += 2
-rest = args[i + 1:]
-if rest[:2] != ["bash", "-c"] or not rest[2].startswith("/recipe/scripts/serve.sh "):
-    die(f"expected 'bash -c /recipe/scripts/serve.sh ...', got: {rest}")
-serve = open(f"{recipe}/scripts/serve.sh").read()
-m = re.search(r"--served-model-name (\S+)", serve)
-if not m:
-    die("no --served-model-name in upstream/scripts/serve.sh")
-env = [e for e in env if not e.startswith("PORT=")] + [f"PORT={port}"]
-volumes = [f"{home}:/work", f"{model}:/model:ro", f"{recipe}:/recipe:ro"]
+image, command = args[i], args[i + 1:]
+# docker-compose.yml hard-codes these two.
+if opts.get("--gpus") != ["all"] or opts.get("--ipc") != ["host"]:
+    die("upstream's --gpus / --ipc changed")
+env, volumes = opts.get("-e", []), opts.get("-v", [])
+if command[:2] != ["serve", "/model"] or "--served-model-name" not in command:
+    die(f"expected 'serve /model ... --served-model-name', got: {command}")
+served = command[command.index("--served-model-name") + 1]
+ports = opts.get("-p", [])
+if len(ports) != 1 or len(ports[0].split(":")) != 3:
+    die(f"expected one 127.0.0.1:<host>:<container> port, got: {ports}")
+_, host_port, port = ports[0].split(":")
+
+def mounted(target):
+    return next((v.split(":")[0] for v in volumes if v.split(":")[1].startswith(target)), "")
+if not mounted("/model"):
+    die("the checkpoint is not mounted at /model")
 # Compose would interpolate a $ in the YAML; refuse it rather than hope.
-if any("$" in s or "\n" in s for s in env + volumes + [host_port]):
+if any("$" in s or "\n" in s for s in env + volumes + command + [host_port]):
     die("'$' or a newline in a setting")
 
 with open(f"{gen}/override.yml", "w") as f:
     f.write("# Generated by scripts/resolve.sh from upstream's start.sh. Do not edit.\n")
     f.write("services:\n  mistral5-nemochonk-nano:\n")
-    f.write(f"    environment: {json.dumps(env)}\n    volumes: {json.dumps(volumes)}\n")
+    for key, value in (("environment", env), ("volumes", volumes), ("command", command)):
+        f.write(f"    {key}: {json.dumps(value)}\n")
 with open(f"{gen}/compose.env", "w") as f:
     f.write("# Generated by scripts/resolve.sh from upstream's start.sh. Do not edit.\n")
-    f.write(f"TF_IMAGE={image}\nTF_PORT={port}\nTF_SERVED_NAME={m[1]}\n")
-    f.write(f"TF_HOST_PORT={host_port}\nTF_MODEL_DIR={model}\nTF_NEMO_HOME={home}\n")
-print(f"resolve: {image}: {len(env)} engine variables -> {gen}/")
+    f.write(f"TF_IMAGE={image}\nTF_PORT={port}\nTF_SERVED_NAME={served}\nTF_HOST_PORT={host_port}\n")
+    f.write(f"TF_MODEL_DIR={mounted('/model')}\nTF_Q2_FILE={mounted('/tuning/q2-head')}\n")
+print(f"resolve: {image}: {len(env)} engine variables, {len(command)} arguments -> {gen}/")
 PY

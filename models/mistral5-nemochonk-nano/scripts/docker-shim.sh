@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
-# Stands in for `docker` while upstream/scripts/start.sh runs: the container
-# "exists and is running" with no server in it, and the server start
-# (`docker exec -d`) is not run but written to $SHIM_CAPTURE, NUL-separated.
+# Stands in for `docker` while upstream/start.sh runs. Nothing is started: the
+# server's `docker run -d` is written to $SHIM_CAPTURE, and the one-time build of
+# the 2-bit head screen (`docker run --rm`, only with Q2_HEAD=1) to
+# $SHIM_CAPTURE.q2. Both NUL-separated.
 set -euo pipefail
-case "$*" in
-  "inspect -f {{.State.Running}} "*) echo true ;;
-  "inspect "*) ;;
-  "exec -d "*) printf '%s\0' "$@" > "$SHIM_CAPTURE" ;;
-  "exec "*" pgrep "*) exit 1 ;;
-  *) echo "docker-shim: upstream/scripts/start.sh ran 'docker $*', which this stack does not expect" >&2; exit 1 ;;
+case "${1:-} ${2:-}" in
+  "run -d")   printf '%s\0' "$@" > "$SHIM_CAPTURE" ;;
+  "run --rm") printf '%s\0' "$@" > "$SHIM_CAPTURE.q2" ;;
+  *) echo "docker-shim: upstream/start.sh ran 'docker $*', which this stack does not expect" >&2; exit 1 ;;
 esac

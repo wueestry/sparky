@@ -1,16 +1,17 @@
 name: mistral5-nemochonk-nano
 
-# Mistral 5 Nano (NemoChonk 95B-A7B) on Mistral's vLLM fork, from tonyd2wild's
-# recipe (upstream/), single Spark.
+# Mistral 5 Nano (NemoChonk 95B-A7B) in NVFP4 on Mistral's vLLM fork, from
+# sojufx's recipe (upstream/), single Spark.
 #
-# The fork and its venv live in NEMO_HOME (`make prepare`); the container runs
-# upstream's scripts/serve.sh with the environment its start.sh would pass
+# The image is built by upstream's build.sh (`make prepare`). The engine's
+# command, environment and mounts are the ones upstream's start.sh would pass
 # (.generated/override.yml, from `make env`).
 services:
   mistral5-nemochonk-nano:
-    image: ${TF_IMAGE:-vllm/vllm-omni:unresolved}
+    image: ${TF_IMAGE:-nemochonk-spark:unresolved}
+    pull_policy: never   # built here, in no registry
     container_name: mistral5-nemochonk-nano
-    # `no`: the model takes ~100 GiB of unified memory, so it must never start
+    # `no`: the model takes ~106 GiB of unified memory, so it must never start
     # by itself beside another engine.
     restart: "no"
     init: true
@@ -24,7 +25,6 @@ services:
     ulimits:
       memlock: { soft: -1, hard: -1 }
       stack: 67108864
-    entrypoint: ["bash", "/recipe/scripts/serve.sh"]
     stop_grace_period: 45s
     deploy:
       resources:
@@ -34,7 +34,7 @@ services:
               count: all
               capabilities: [gpu]
     healthcheck:
-      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:${TF_PORT:-8000}/health', timeout=4)"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:${TF_PORT:-8000}/health', timeout=4)"]
       interval: 30s
       timeout: 5s
       retries: 5
