@@ -15,16 +15,16 @@ docker network inspect sparky >/dev/null 2>&1 || die "network 'sparky' is missin
 
 docker image inspect "$TF_IMAGE" >/dev/null 2>&1 || die "image $TF_IMAGE is missing: make prepare"
 ok "image $TF_IMAGE"
-[[ -f "$TF_MODEL_DIR/params.json" ]] || die "checkpoint not found at $TF_MODEL_DIR: make prepare"
+# verification.json comes with the NVFP4 repack only, not with Mistral's own checkpoint.
+[[ -f "$TF_MODEL_DIR/params.json" && -f "$TF_MODEL_DIR/verification.json" ]] || die "no NVFP4 checkpoint at $TF_MODEL_DIR: make prepare"
 ok "checkpoint $TF_MODEL_DIR"
-[[ -x "$TF_NEMO_HOME/venv/bin/vllm" ]] || die "no vLLM install in $TF_NEMO_HOME: make prepare"
-ok "vLLM fork in $TF_NEMO_HOME"
+[[ -z "$TF_Q2_FILE" || -s "$TF_Q2_FILE" ]] || die "Q2_HEAD=1 needs $TF_Q2_FILE: make prepare"
 
 # GPU memory is shared with every other eager engine; on the GB10 running out
 # of unified memory can hang the host.
 others=$(docker ps --filter name='^(qwen3\.8-flash-next|qwen4-35b-a3b|glm-5\.3-flash)$' --format '{{.Names}}' | paste -sd' ')
 avail=$(awk '/^MemAvailable:/ { print int($2 / 1048576) }' /proc/meminfo)
-need=100   # GMU=0.75 of 121 GiB, plus the host side of the engine
+need=106   # MEMORY=0.80 of 121 GiB, plus the host side of the engine
 problem=""
 [[ -z "$others" ]] || problem="$others is running and shares the GPU memory (make down engine=<name> from the repo root)"
 [[ -n "$problem" ]] || (( avail >= need )) || problem="$avail GiB of memory available, $need needed"

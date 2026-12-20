@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run a command with this stack's .env exported, then exec it.
 #
-#   scripts/run-upstream.sh upstream/scripts/start.sh
+#   scripts/run-upstream.sh upstream/start.sh
 #
 # upstream's scripts take their settings from the environment only. This loads
 # ../.env into it (the environment wins): KEY=value lines are read, never executed.
@@ -20,5 +20,16 @@ if [[ -f .env ]]; then
     [[ -n "${!_key+set}" ]] || export "$_key=$_value"
   done < .env
 fi
-export NEMO_HOME="${NEMO_HOME:-$HOME/nemochonk}" MODEL_DIR="${MODEL_DIR:-$HOME/models/NemoChonk-Nano-95B-A7B-Preview}"
+
+# This stack's defaults, where they differ from upstream's.
+export PORT="${HOST_PORT:-8893}"
+export MODEL_DIR="${MODEL_DIR:-$HOME/models/NemoChonk-Nano-95B-A7B-Preview-NVFP4}"
+export STATE_DIR="${STATE_DIR:-$PWD/.generated/state}"
+export Q2_HEAD="${Q2_HEAD:-0}"
+# Tagged by what goes into the build, so `make check` notices a stale image.
+if [[ -z "${IMAGE:-}" ]]; then
+  IMAGE=nemochonk-spark:$(cd upstream && find build.sh docker patches scripts q2head tuning -type f -print0 \
+    | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -c1-12)
+fi
+export IMAGE
 exec "$@"

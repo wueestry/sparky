@@ -24,7 +24,7 @@ model_list:
   # (deliberately unpriced)
   - model_name: mistral5-nemochonk-nano
     litellm_params:
-      model: hosted_vllm/nemochonk-nano
+      model: hosted_vllm/nemochonk
       api_base: http://mistral5-nemochonk-nano:8000/v1
       api_key: not-needed-local-backend
       timeout: 1800
