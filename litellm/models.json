@@ -18,5 +18,14 @@
       "timeout": 1800,
       "stream_timeout": 1800
     }
+  },
+  "mistral5-nemochonk-nano": {
+    "name": "mistral5-nemochonk-nano",
+    "price_as": false,
+    "litellm_params": {
+      "timeout": 1800,
+      "stream_timeout": 1800,
+      "additional_drop_params": ["chat_template_kwargs"]
+    }
   }
 }
