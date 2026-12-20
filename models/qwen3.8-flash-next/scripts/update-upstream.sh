@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Move the upstream submodule to a new ref and check this overlay still fits.
 #
-#   scripts/update-upstream.sh [ref]     # default: origin/main
+#   scripts/update-upstream.sh [ref]     # default: origin/upstream
 #
 # Shows what changed in the files this stack depends on, bumps the submodule,
 # and re-runs scripts/resolve.sh against the new start.sh. If resolving breaks,
@@ -9,7 +9,7 @@
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 
-ref=${1:-origin/main}
+ref=${1:-origin/upstream}
 up=(git -C upstream)
 "${up[@]}" fetch -q origin
 old=$("${up[@]}" rev-parse HEAD)
