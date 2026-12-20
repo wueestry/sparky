@@ -39,7 +39,7 @@ ok "serve arguments accepted"
 
 # GPU memory is shared with every other eager engine; on the GB10 running out
 # of unified memory can hang the host.
-others=$(docker ps --filter name='^(qwen3\.8-flash-next|qwen4-35b-a3b)$' --format '{{.Names}}' | paste -sd' ')
+others=$(docker ps --filter name='^(qwen3\.8-flash-next|qwen4-35b-a3b|mistral5-nemochonk-nano)$' --format '{{.Names}}' | paste -sd' ')
 avail=$(awk '/^MemAvailable:/ { print int($2 / 1048576) }' /proc/meminfo)
 problem=""
 [[ -z "$others" ]] || problem="$others is running and shares the GPU memory (make down engine=<name> from the repo root)"

@@ -90,6 +90,8 @@ def yaml_scalar(v):
         return "true" if v else "false"
     if isinstance(v, (int, float)):
         return repr(v) if isinstance(v, float) else str(v)
+    if isinstance(v, list):
+        return json.dumps(v)  # a YAML flow sequence
     s = str(v)
     return s if re.match(r"^[A-Za-z0-9_./:@+-]+$", s) and s.lower() not in ("true", "false", "null", "yes", "no") else json.dumps(s)
 

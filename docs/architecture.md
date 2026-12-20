@@ -10,6 +10,7 @@ sparky is the configuration of one machine, `spark-1822` (an NVIDIA DGX Spark), 
 | `traefik/` | container + host systemd timer | HTTPS for NetBird clients: Let's Encrypt certificate (DNS-01, Cloudflare), one route to LiteLLM |
 | `models/qwen3.8-flash-next/` | container, GPU | The model engine (TensorFold, MiaAI-Lab's recipe, vendored as a submodule) |
 | `models/glm-5.3-flash/` | container, GPU | GLM-5.3-Flash with a DFlash2 drafter (TensorFold, patched by upstream). Run it alone |
+| `models/mistral5-nemochonk-nano/` | container, GPU | Mistral 5 Nano (Mistral's vLLM fork, patched by upstream; installed in `~/nemochonk`). Run it alone |
 | `models/qwen4-35b-a3b/` | container, GPU | Qwen4-35B-A3B FP8 with a DFlash2 drafter (TensorFold). Shares the GPU memory with `qwen3.8-flash-next`: run one at a time |
 | `open-webui/` | container, **parked** | Chat UI, a client of LiteLLM. Stopped for now; no ingress |
 | `tailscale/` | host systemd services | `tailscaled` in kernel mode plus a unit that applies the Serve config |
