@@ -4,7 +4,7 @@
 #   scripts/update-upstream.sh [ref]     # default: origin/main
 #
 # Shows what changed in the files this stack depends on, bumps the submodule,
-# and re-runs scripts/resolve.sh against the new start.sh. If resolving breaks,
+# and re-runs test-resolve.sh against the new checkout. If that fails,
 # the submodule is put back and nothing is left half-updated.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
@@ -19,15 +19,15 @@ if [[ "$old" == "$new" ]]; then echo "update: already at ${old:0:12}"; exit 0; f
 echo "== commits ${old:0:8}..${new:0:8}"
 "${up[@]}" log --format='%h %ad %s' --date=short "$old..$new" | head -40
 echo
-echo "== files this overlay depends on (launch, build and patches)"
-"${up[@]}" diff --stat "$old" "$new" -- start.sh build.sh docker scripts patches q2head tuning
+echo "== files this overlay depends on (build and serving)"
+"${up[@]}" diff --stat "$old" "$new" -- Makefile docker include src server scripts
 echo
 
 "${up[@]}" checkout -q "$new"
-if ! ./scripts/resolve.sh; then
-  echo "update: resolve.sh no longer fits upstream's start.sh at ${new:0:12}: reverting" >&2
+if ! { ./test-resolve.sh && ./scripts/resolve.sh; }; then
+  echo "update: resolve.sh no longer fits upstream at ${new:0:12}: reverting" >&2
   "${up[@]}" checkout -q "$old"
-  echo "update: read the diff above (git -C upstream diff ${old:0:8} ${new:0:8} -- start.sh), adapt scripts/resolve.sh, then retry" >&2
+  echo "update: read the diff above (git -C upstream diff ${old:0:8} ${new:0:8} -- docker), adapt docker-compose.yml, then retry" >&2
   exit 1
 fi
 cat <<MSG
