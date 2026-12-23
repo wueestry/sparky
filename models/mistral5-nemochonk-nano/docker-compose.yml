@@ -1,17 +1,17 @@
 name: mistral5-nemochonk-nano
 
-# Mistral 5 Nano (NemoChonk 95B-A7B) in NVFP4 on Mistral's vLLM fork, from
-# sojufx's recipe (upstream/), single Spark.
+# Mistral 5 Nano (NemoChonk 95B-A7B) on MiaAI-Lab's nemochonk-engine (upstream/),
+# single Spark.
 #
-# The image is built by upstream's build.sh (`make prepare`). The engine's
-# command, environment and mounts are the ones upstream's start.sh would pass
-# (.generated/override.yml, from `make env`).
+# The image is upstream's docker/Dockerfile, unchanged (`make prepare`). The
+# values in ${TF_*} come from .generated/compose.env (`make env`). Upstream's
+# docker/start.sh is not used: it puts the engine on the host network.
 services:
   mistral5-nemochonk-nano:
-    image: ${TF_IMAGE:-nemochonk-spark:unresolved}
+    image: ${TF_IMAGE:-nemochonk-nano:unresolved}
     pull_policy: never   # built here, in no registry
     container_name: mistral5-nemochonk-nano
-    # `no`: the model takes ~106 GiB of unified memory, so it must never start
+    # `no`: the model takes ~90 GiB of unified memory, so it must never start
     # by itself beside another engine.
     restart: "no"
     init: true
@@ -21,11 +21,30 @@ services:
     # http://mistral5-nemochonk-nano:8000 over the sparky network. No auth.
     ports:
       - "127.0.0.1:${TF_HOST_PORT:-8893}:${TF_PORT:-8000}"
-    ipc: host
+    # The image ring in /dev/shm is ~81 MiB, above docker's 64 MiB default.
+    shm_size: 256m
     ulimits:
       memlock: { soft: -1, hard: -1 }
-      stack: 67108864
     stop_grace_period: 45s
+    environment:
+      HOST: 0.0.0.0
+      PORT: "${TF_PORT:-8000}"
+      MODEL_NAME: "${TF_SERVED_NAME:-nemochonk}"
+      MODEL_DIR: /model
+      PCA_SIDECAR: "/state/${TF_PCA_FILE:-nc_pca256.bin}"
+      MAX_SEQ_LEN: "${MAX_SEQ_LEN:-524288}"
+      MAX_SLOTS: "${MAX_SLOTS:-8}"
+      MTP_STEPS: "${MTP_STEPS:-3}"
+      GDP_QUANT: "${GDP_QUANT:-mxfp8}"
+      TRUNK_QUANT: "${TRUNK_QUANT:-mxfp8}"
+      LM_HEAD_QUANT: "${LM_HEAD_QUANT:-mxfp8}"
+      # Upstream's own launcher sets these on DGX Spark (faster prefill); its
+      # container does not. 0 and 0 = the engine's strict path.
+      NC_DENSE_PREFILL_MX8: "${NC_DENSE_PREFILL_MX8:-15}"
+      NC_MOE_PREFILL_QMMA: "${NC_MOE_PREFILL_QMMA:-1}"
+    volumes:
+      - "${TF_MODEL_DIR:-/nonexistent}:/model:ro"
+      - ./.generated/state:/state
     deploy:
       resources:
         reservations:
@@ -34,7 +53,7 @@ services:
               count: all
               capabilities: [gpu]
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:${TF_PORT:-8000}/health', timeout=4)"]
+      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://127.0.0.1:${TF_PORT:-8000}/health"]
       interval: 30s
       timeout: 5s
       retries: 5

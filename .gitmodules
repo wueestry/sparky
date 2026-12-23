@@ -9,4 +9,4 @@
 	url = https://github.com/MiaAI-Lab/GLM-5.3-Flash-1210-DGX-Spark
 [submodule "models/mistral5-nemochonk-nano/upstream"]
 	path = models/mistral5-nemochonk-nano/upstream
-	url = https://github.com/sojufx/Mistral5-NemoChonk-Nano-NVFP4-DGX-Spark.git
+	url = https://github.com/MiaAI-Lab/NemoChonk-Nano-Mistral-5-Nano-DGX-RTX-Spark

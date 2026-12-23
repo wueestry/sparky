@@ -30,6 +30,7 @@ model_list:
       timeout: 1800
       stream_timeout: 1800
       additional_drop_params: ["chat_template_kwargs"]
+      max_tokens: 32768
 
   # models/qwen3.8-flash-next
   # price: aihubmix/qwen3.8-flash (cheapest of 9)

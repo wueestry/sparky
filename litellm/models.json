@@ -25,7 +25,8 @@
     "litellm_params": {
       "timeout": 1800,
       "stream_timeout": 1800,
-      "additional_drop_params": ["chat_template_kwargs"]
+      "additional_drop_params": ["chat_template_kwargs"],
+      "max_tokens": 32768
     }
   }
 }

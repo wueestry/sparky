@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning 2.0.0](https://semver.org/spec/
 
 ## [Unreleased]
 
+- **`models/mistral5-nemochonk-nano/`** now runs [MiaAI-Lab's nemochonk-engine](https://github.com/MiaAI-Lab/NemoChonk-Nano-Mistral-5-Nano-DGX-RTX-Spark) (pinned at `0b5803f`) instead of sojufx's vLLM recipe. Container, port and LiteLLM model name stay; streams go from 4 to 8, default context is 524,288. It loads Mistral's own checkpoint format, so `ABLIT=1` can serve Blackfrost's "Derisked" one. **No forced tool calls and no JSON mode** (HTTP 400). `make bench` is gone. Needs the new checkpoint (~63 GB), an image build and `git submodule sync`: see the stack's README. The engine has not been started.
+
 - **`models/mistral5-nemochonk-nano/`** now runs [sojufx's NVFP4 recipe](https://github.com/sojufx/Mistral5-NemoChonk-Nano-NVFP4-DGX-Spark) (pinned at `50c9389`) instead of tonyd2wild's. Container, port and LiteLLM model name stay; streams go from 16 to 4. Upstream's 2-bit head screen is off (`Q2_HEAD=0`). New: `make bench`. Needs new weights (66 GB), an image build and `git submodule sync`: see the stack's README. The image has not been built and the engine has not been started.
 
 - **`models/mistral5-nemochonk-nano/`**: Mistral 5 Nano (NemoChonk 95B-A7B) on Mistral's vLLM fork, from [tonyd2wild's recipe](https://github.com/tonyd2wild/Mistral5-NemoChonk-Nano-DGX-Spark) as an unpatched submodule pinned at `340d87d` (port 8893, `make up engine=mistral5-nemochonk-nano`, listed in LiteLLM as `mistral5-nemochonk-nano`, unpriced). `litellm/gen-config.py` now writes list parameters as YAML lists. Installed and started once: the smoke test and a request through LiteLLM passed; speed and quality were not measured.

@@ -10,7 +10,7 @@ One subfolder per served model. Each is a self-contained Compose stack that:
 |---|---|---|
 | [`qwen3.8-flash-next/`](qwen3.8-flash-next/) | Qwen3.8 Flash Next (NVIDIA FP4 QAD) on TensorFold, one GPU | [wueestry/qwen3.8-flash-next-single-dgx-spark-tensorfold-looped](https://github.com/wueestry/qwen3.8-flash-next-single-dgx-spark-tensorfold-looped) (fork of MiaAI-Lab's recipe), vendored as a git submodule |
 | [`glm-5.3-flash/`](glm-5.3-flash/) | GLM-5.3-Flash (EXL3 2.5bpw) with the DFlash2 drafter on TensorFold, one GPU, 4 streams | [MiaAI-Lab/GLM-5.3-Flash-1210-DGX-Spark](https://github.com/MiaAI-Lab/GLM-5.3-Flash-1210-DGX-Spark), vendored as a git submodule |
-| [`mistral5-nemochonk-nano/`](mistral5-nemochonk-nano/) | Mistral 5 Nano (NemoChonk 95B-A7B) in NVFP4 on Mistral's vLLM fork, one GPU, 4 streams | [sojufx/Mistral5-NemoChonk-Nano-NVFP4-DGX-Spark](https://github.com/sojufx/Mistral5-NemoChonk-Nano-NVFP4-DGX-Spark), vendored as a git submodule |
+| [`mistral5-nemochonk-nano/`](mistral5-nemochonk-nano/) | Mistral 5 Nano (NemoChonk 95B-A7B) on MiaAI-Lab's nemochonk-engine (`ABLIT=1`: abliterated), one GPU, 8 streams | [MiaAI-Lab/NemoChonk-Nano-Mistral-5-Nano-DGX-RTX-Spark](https://github.com/MiaAI-Lab/NemoChonk-Nano-Mistral-5-Nano-DGX-RTX-Spark), vendored as a git submodule |
 | [`qwen4-35b-a3b/`](qwen4-35b-a3b/) | Qwen4-35B-A3B FP8 with the DFlash2 drafter on TensorFold, one GPU, 16 streams | [MiaAI-Lab/Qwen4-35B-FP8-DGX-Spark](https://github.com/MiaAI-Lab/Qwen4-35B-FP8-DGX-Spark), vendored as a git submodule |
 
 ## Adding a model
