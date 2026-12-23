@@ -13,7 +13,7 @@ It is reached through [`litellm/`](../../litellm/) as model `mistral5-nemochonk-
 | Context | 524,288 tokens, 8 streams (`MAX_SEQ_LEN` up to 1,048,576) |
 | Memory | About 95 GiB free to start. **Run it alone**: `make up` refuses beside another engine |
 | Disk | Checkpoint (~63 GB) in `~/models/NemoChonk-Nano-95B-A7B-Preview` |
-| Start | About 17 minutes (upstream's number): weights are quantized at every start |
+| Start | Under 2 minutes measured here (upstream reports about 17 for a cold start): weights are quantized at every start |
 | Restart policy | `no`: start it deliberately |
 
 ## Setup
