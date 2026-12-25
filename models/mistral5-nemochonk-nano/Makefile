@@ -5,7 +5,7 @@ SHELL := /usr/bin/env bash
 .DELETE_ON_ERROR:
 
 SERVICE := mistral5-nemochonk-nano
-COMPOSE := docker compose -f docker-compose.yml -f .generated/override.yml --env-file .generated/compose.env
+COMPOSE := docker compose -f docker-compose.yml --env-file .env --env-file .generated/compose.env
 # Seconds `make up` waits for the model to load and /health to answer.
 WAIT ?= 2100
 REF ?= origin/main
@@ -35,7 +35,7 @@ prepare: init  ## Download the weights and build the image (upstream's Dockerfil
 check: env  ## Pre-flight: docker, image, weights, other engines, free memory.
 	@./scripts/check.sh
 
-up: check  ## Start the engine and wait until /health answers (about 17 minutes).
+up: check  ## Start the engine and wait until /health answers (a few minutes).
 	$(COMPOSE) up -d --wait --wait-timeout $(WAIT)
 	@$(MAKE) --no-print-directory -C ../../litellm sync
 
