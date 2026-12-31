@@ -43,5 +43,12 @@ check "entrypoint honours MODEL_NAME"     'grep -qF -- "--model-name \"\${MODEL_
 check "PCA_SIDECAR can be moved"          'grep -qF "PCA_SIDECAR=\"\${PCA_SIDECAR:-" "$up/scripts/config.sh"'
 check "Dockerfile takes TARGET"           'grep -q "^ARG TARGET=" "$up/docker/Dockerfile"'
 
+# .env settings must reach the container through the Makefile's compose command.
+cp "$here/Makefile" "$here/docker-compose.yml" "$tmp/stack/"
+echo 'MAX_SEQ_LEN=1048576   # mine' > "$tmp/stack/.env"
+run
+compose=$(sed -n 's/^COMPOSE := //p' "$tmp/stack/Makefile")
+check ".env settings reach the container" '(cd "$tmp/stack" && $compose config) | grep -q "MAX_SEQ_LEN: \"1048576\""'
+
 echo; echo "$pass passed, $fail failed"
 (( fail == 0 ))
