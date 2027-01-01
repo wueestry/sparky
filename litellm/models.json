@@ -21,7 +21,7 @@
   },
   "mistral5-nemochonk-nano": {
     "name": "mistral5-nemochonk-nano",
-    "price_as": false,
+    "price_as": "mistral-5-nano",
     "litellm_params": {
       "timeout": 1800,
       "stream_timeout": 1800,
